@@ -26,15 +26,15 @@ public extension JKPOP where Base: UITableView {
     /// 是否滚动到顶部
     /// - Parameter animated: 是否要动画
     func scrollToTop(animated: Bool) {
-        base.setContentOffset(CGPoint(x: 0, y: 0), animated: animated)
+        base.setContentOffset(CGPoint(x: 0, y: -base.adjustedContentInset.top), animated: animated)
     }
     
     // MARK: 1.3、是否滚动到底部
     /// 是否滚动到底部
     /// - Parameter animated: 是否要动画
     func scrollToBottom(animated: Bool) {
-        let y = base.contentSize.height - base.frame.size.height
-        if y < 0 { return }
+        let minY = -base.adjustedContentInset.top
+        let y = max(minY, base.contentSize.height - base.bounds.size.height + base.adjustedContentInset.bottom)
         base.setContentOffset(CGPoint(x: 0, y: y), animated: animated)
     }
     
@@ -56,7 +56,7 @@ public extension JKPOP where Base: UITableView {
     /// 注册Xib自定义cell
     /// - Parameter nib: nib description
     func register(nib: UINib) {
-        base.register(nib, forCellReuseIdentifier: nib.className)
+        base.register(nib, forCellReuseIdentifier: nib.jk_reuseIdentifier)
     }
     
     // MARK: 1.7、创建UITableViewCell(注册后使用该方法)
@@ -80,7 +80,7 @@ public extension JKPOP where Base: UITableView {
     /// 注册 Header/Footer XIB（可选）
     /// - Parameter nib: nib description
     func registerHeaderFooterView(nib: UINib) {
-        base.register(nib, forHeaderFooterViewReuseIdentifier: nib.className)
+        base.register(nib, forHeaderFooterViewReuseIdentifier: nib.jk_reuseIdentifier)
     }
     
     // MARK: 1.10、通用复用 Header/Footer 方法(注册后使用该方法)
@@ -168,12 +168,15 @@ public extension JKPOP where Base: UITableView {
     ///   - animated: 是否带有动画效果
     ///   - duration: 动画的持续时间
     func scrollBy(distance: CGFloat, animated: Bool, duration: TimeInterval = 0) {
+        let current = self.base.contentOffset
+        let target = CGPoint(x: current.x, y: current.y + distance)
+        // 原实现递归调用自身（默认 duration = 0），会无限递归导致栈溢出
         if duration > 0 {
             UIView.animate(withDuration: duration) {
-                self.scrollBy(distance: distance, animated: animated)
+                self.base.contentOffset = target
             }
         } else {
-            self.scrollBy(distance: distance, animated: animated)
+            self.base.setContentOffset(target, animated: animated)
         }
     }
     

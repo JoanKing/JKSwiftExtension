@@ -222,7 +222,8 @@ public extension JKPOP where Base: FileManager {
             return nil
         }
         let data = fileManager.contents(atPath: filePath)
-        return String(data: data!, encoding: String.Encoding.utf8)
+        guard let data = data else { return nil }
+        return String(data: data, encoding: String.Encoding.utf8)
     }
     
     // MARK: 2.6、把文字，图片，数组，字典写入文件
@@ -291,6 +292,7 @@ public extension JKPOP where Base: FileManager {
             // 不存在的文件路径
             return (false, nil, "不存在的文件路径")
         }
+        defer { try? readHandler.close() }
         let data = readHandler.readDataToEndOfFile()
         // 1、文字，2、图片，3、数组，4、字典
         switch readType {
@@ -333,7 +335,7 @@ public extension JKPOP where Base: FileManager {
         }
         // 2、判断拷贝后的文件路径的前一个文件夹路径是否存在，不存在就进行创建
         let toFileFolderPath = directoryAtPath(path: toFilePath)
-        if !judgeFileOrFolderExists(filePath: toFileFolderPath), type == .file ? !createFile(filePath: toFilePath).isSuccess : !createFolder(folderPath: toFileFolderPath).isSuccess {
+        if !judgeFileOrFolderExists(filePath: toFileFolderPath), !createFolder(folderPath: toFileFolderPath).isSuccess {
             return (false, "拷贝后路径前一个文件夹不存在")
         }
         // 3、如果被拷贝的(文件夹/文件)已存在，先删除，否则拷贝不了
@@ -366,7 +368,7 @@ public extension JKPOP where Base: FileManager {
         }
         // 2、判断拷贝后的文件路径的前一个文件夹路径是否存在，不存在就进行创建
         let toFileFolderPath = directoryAtPath(path: toFilePath)
-        if !judgeFileOrFolderExists(filePath: toFileFolderPath), type == .file ? !createFile(filePath: toFilePath).isSuccess : !createFolder(folderPath: toFileFolderPath).isSuccess {
+        if !judgeFileOrFolderExists(filePath: toFileFolderPath), !createFolder(folderPath: toFileFolderPath).isSuccess {
             return (false, "移动后路径前一个文件夹不存在")
         }
         // 3、如果被移动的(文件夹/文件)已存在，先删除，否则拷贝不了
@@ -412,7 +414,7 @@ public extension JKPOP where Base: FileManager {
     
     // MARK: 2.13、判断目录是否可写
     static func judegeIsWritableFile(path: String) -> Bool {
-        return fileManager.isReadableFile(atPath: path)
+        return fileManager.isWritableFile(atPath: path)
     }
     
     // MARK: 2.14、判断目录是否可执行
@@ -687,7 +689,7 @@ public extension JKPOP where Base: FileManager {
         if videoUrlSouceType == .local {
             videoURL = URL(fileURLWithPath: path)
         } else {
-            videoURL = URL(string: path)!
+            videoURL = URL(string: path)
         }
         
         guard let weakVideoURL = videoURL else {
@@ -714,4 +716,3 @@ public extension JKPOP where Base: FileManager {
         }
     }
 }
-

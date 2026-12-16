@@ -14,22 +14,40 @@ public class JKPaddingLabel : UILabel {
     
     public var paddingLeft: CGFloat {
         get { return padding.left }
-        set { padding.left = newValue }
+        set {
+            padding.left = newValue
+            paddingDidChange()
+        }
     }
     
     public var paddingRight: CGFloat {
         get { return padding.right }
-        set { padding.right = newValue }
+        set {
+            padding.right = newValue
+            paddingDidChange()
+        }
     }
     
     public var paddingTop: CGFloat {
         get { return padding.top }
-        set { padding.top = newValue }
+        set {
+            padding.top = newValue
+            paddingDidChange()
+        }
     }
     
     public var paddingBottom: CGFloat {
         get { return padding.bottom }
-        set { padding.bottom = newValue }
+        set {
+            padding.bottom = newValue
+            paddingDidChange()
+        }
+    }
+    
+    /// 内边距变化后需要重新绘制并刷新固有尺寸
+    private func paddingDidChange() {
+        setNeedsDisplay()
+        invalidateIntrinsicContentSize()
     }
     
     public override func drawText(in rect: CGRect) {

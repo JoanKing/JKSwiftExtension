@@ -34,14 +34,18 @@ public class JKWeakTimer {
     public var userInfo: Any?
     /// 定时器延迟执行的日期
     public var fireDate: Date? {
+        stateLock.lock()
+        defer { stateLock.unlock() }
         return _fireDate
     }
     /// 定时器的状态
     public var state: State {
+        stateLock.lock()
+        defer { stateLock.unlock() }
         return _state
     }
     /// 当前的定时器的状态
-    public var isValid: Bool { return _state == .executing }
+    public var isValid: Bool { return state == .executing }
     
     // MARK: - 私有属性
     /// 定时器的状态
@@ -60,8 +64,10 @@ public class JKWeakTimer {
     private var timerCallBack: ((JKWeakTimer) -> Void)?
     /// 定时器
     private var timer: DispatchSourceTimer?
-    
-    private let pointer = UnsafeMutablePointer<UInt32>.allocate(capacity: 1)
+    /// 保护失效标记的锁
+    private let stateLock = NSLock()
+    /// 是否已失效
+    private var _isInvalidated = false
     
     init() {}
     
@@ -75,42 +81,49 @@ extension JKWeakTimer {
     // MARK: 启动定时器
     /// 启动定时器
     public func fire() {
-        if let t = timer, (_state == .initialization || _state == .pause) {
-            _fireDate = Date()
-            t.resume()
-            _state = .executing
-        }
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        guard !_isInvalidated, let t = timer, (_state == .initialization || _state == .pause) else { return }
+        _fireDate = Date()
+        _state = .executing
+        // 在锁内完成 resume，避免与 invalidate 并发时出现重复 resume/suspend 不配对
+        t.resume()
     }
     
     // MARK: 暂停定时器
     /// 暂停定时器
     public func pause() {
-        if let t = timer, _state == .executing {
-            _state = .pause
-            t.suspend()
-        }
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        guard !_isInvalidated, let t = timer, _state == .executing else { return }
+        _state = .pause
+        t.suspend()
     }
     
     // MARK: 销毁定时器
     /// 销毁定时器
     public func invalidate() {
-        // 如果它已经失效，原子操作检查。防止dispatch_sync死锁。
-        if !OSAtomicTestAndSetBarrier(7, pointer) {
-            if let t = timer, _state != .invalidate {
-                /**
-                 dispatch_suspend 状态下直接释放定时器，会导致定时器崩溃。初始状态，挂起状态，都不能直接调用
-                 dispatch_source_cancel(timer);调用就会导致app闪退，先调用下 dispatch_resume后再cancel，然后再释放timer
-                 */
-                if _state != .executing {
-                    t.resume()
-                }
-                t.cancel()
-                timer = nil
-                timerCallBack = nil
-                _state = .invalidate
-            }
-            timerCall()
+        // 线程安全地保证只失效一次
+        stateLock.lock()
+        if _isInvalidated {
+            stateLock.unlock()
+            return
         }
+        _isInvalidated = true
+        if let t = timer, _state != .invalidate {
+            /**
+             dispatch_suspend 状态下直接释放定时器，会导致定时器崩溃。初始状态，挂起状态，都不能直接调用
+             dispatch_source_cancel(timer);调用就会导致app闪退，先调用下 dispatch_resume后再cancel，然后再释放timer
+             */
+            if _state != .executing {
+                t.resume()
+            }
+            t.cancel()
+            timer = nil
+            _state = .invalidate
+        }
+        timerCallBack = nil
+        stateLock.unlock()
     }
 }
 
@@ -120,16 +133,19 @@ private extension JKWeakTimer {
     /// 初始化定时器
     /// - Parameter queue: 执行队列
      func initTimer(_ queue: DispatchQueue? = nil) {
-        timer = DispatchSource.makeTimerSource(queue: queue)
+        let newTimer = DispatchSource.makeTimerSource(queue: queue)
+        stateLock.lock()
+        timer = newTimer
         _state = .initialization
+        stateLock.unlock()
         resetTimerProperties()
-        timer?.setEventHandler(handler: {[weak self] in
+        newTimer.setEventHandler(handler: {[weak self] in
             guard let weakSelf = self else { return }
             weakSelf.timerCall()
         })
         if let f = fireDate {
-            (queue ?? DispatchQueue.global()).asyncAfter(deadline: .now() + f.timeIntervalSinceNow) {
-                self.fire()
+            (queue ?? DispatchQueue.global()).asyncAfter(deadline: .now() + f.timeIntervalSinceNow) { [weak self] in
+                self?.fire()
             }
         }
     }
@@ -137,21 +153,28 @@ private extension JKWeakTimer {
     // MARK: 重置定时器属性
     /// 重置定时器属性
     func resetTimerProperties() {
-        timer?.schedule(deadline: .now(), repeating: (isRepeats ? .milliseconds(Int(timeInterval * 1000)) : .never), leeway: .milliseconds(Int(tolerance ?? (timeInterval / 2) * 1000)))
+        // 注意运算符优先级：tolerance 以秒为单位，必须和 timeInterval/2 一起乘以 1000；负值会被调度器拒绝
+        let intervalMs = max(0, Int(timeInterval * 1000))
+        let leewayMs = max(0, Int((tolerance ?? (timeInterval / 2)) * 1000))
+        stateLock.lock()
+        timer?.schedule(deadline: .now(), repeating: (isRepeats ? .milliseconds(intervalMs) : .never), leeway: .milliseconds(leewayMs))
+        stateLock.unlock()
     }
     
     // MARK: 定时器回调
     /// 定时器回调
     private func timerCall() {
         // 检查定时器是否已经失效。
-        if  OSAtomicAnd32OrigBarrier(1, pointer) != 0 {
+        stateLock.lock()
+        let invalidated = _isInvalidated
+        let currentState = _state
+        let callback = timerCallBack
+        stateLock.unlock()
+        if invalidated || currentState == .pause {
             return
         }
-        if _state == .pause {
-            return
-        }
-        if timerCallBack != nil {
-            timerCallBack?(self)
+        if let callback = callback {
+            callback(self)
         } else if let t = target, let s = selector {
             if let u = userInfo {
                 DispatchQueue.main.async {
@@ -259,6 +282,7 @@ public extension JKWeakTimer {
         isRepeats = rep
         self.target = t
         self.selector = s
+        self.userInfo = ui
         initTimer()
     }
     

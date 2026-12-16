@@ -114,7 +114,7 @@ public extension JKPOP where Base: UIDevice {
             case "iPhone8,2":
                 return "iPhone 6s Plus"
             case "iPhone8,4":
-                return "iPhone SE (2nd generation)"
+                return "iPhone SE"
             case "iPhone9,1", "iPhone9,3":
                 return "iPhone 7"
             case "iPhone9,2", "iPhone9,4":
@@ -138,7 +138,7 @@ public extension JKPOP where Base: UIDevice {
             case "iPhone12,5":
                 return "iPhone 11 Pro Max"
             case "iPhone12,8":
-                return "iPhone SE"
+                return "iPhone SE (2nd generation)"
             case "iPhone13,1":
                 return "iPhone 12 mini"
             case "iPhone13,2":
@@ -225,7 +225,7 @@ public extension JKPOP where Base: UIDevice {
                 return "iPad Pro (12.9-inch) (4th generation)"
             case "iPad13,4", "iPad13,5", "iPad13,6", "iPad13,7":
                 return "iPad Pro (11-inch) (3rd generation)"
-            case "iPad13,8", "iPad1395", "iPad13,10", "iPad13,11":
+            case "iPad13,8", "iPad13,9", "iPad13,10", "iPad13,11":
                 return "iPad Pro (12.9-inch) (5th generation)"
             case "iPad14,3", "iPad14,4":
                 return "iPad Pro (11-inch) (4th generation)"
@@ -234,7 +234,7 @@ public extension JKPOP where Base: UIDevice {
             case "iPad16,3", "iPad16,4":
                 return "iPad Pro 11-inch (M4)"
             case "iPad16,5", "iPad16,6":
-                return "iiPad Pro 13-inch (M4)"
+                return "iPad Pro 13-inch (M4)"
             case "AppleTV5,3":
                 return "Apple TV"
             case "AppleTV6,2":
@@ -290,7 +290,7 @@ public extension JKPOP where Base: UIDevice {
             return UIDeviceScreenType.IPHONE_11_PRO
         } else if modelName == "iPhone 11 Pro Max" {
             return UIDeviceScreenType.IPHONE_11_PRO_MAX
-        } else if modelName == "iPhone SE" {
+        } else if modelName == "iPhone SE (2nd generation)" {
             return UIDeviceScreenType.IPHONE_SE
         } else if modelName == "iPhone 12 mini" {
             return UIDeviceScreenType.IPHONE_12_MINI
@@ -304,8 +304,6 @@ public extension JKPOP where Base: UIDevice {
             return UIDeviceScreenType.IPHONE_13_Pro
         } else if modelName == "iPhone 13 Pro Max" {
             return UIDeviceScreenType.IPHONE_13_ProMax
-        } else if modelName == "iPhone 13 mini" {
-            return UIDeviceScreenType.IPHONE_13_Mini
         } else if modelName == "iPhone 13 mini" {
             return UIDeviceScreenType.IPHONE_13_Mini
         } else if modelName == "iPhone 13" {

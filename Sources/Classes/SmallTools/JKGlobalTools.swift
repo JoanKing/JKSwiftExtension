@@ -124,10 +124,12 @@ public struct JKGlobalTools {
         var ifaddr : UnsafeMutablePointer<ifaddrs>? = nil
         if getifaddrs(&ifaddr) == 0 {
             var ptr = ifaddr
-            while (ptr != nil) {
-                let flags = Int32(ptr!.pointee.ifa_flags)
-                var addr = ptr!.pointee.ifa_addr.pointee
-                if (flags & (IFF_UP | IFF_RUNNING | IFF_LOOPBACK)) == (IFF_UP | IFF_RUNNING) {
+            while let current = ptr {
+                let flags = Int32(current.pointee.ifa_flags)
+                // getifaddrs 中存在 ifa_addr 为 NULL 的条目（如 AF_LINK），解引用前必须判空
+                if let addrPointer = current.pointee.ifa_addr,
+                   (flags & (IFF_UP | IFF_RUNNING | IFF_LOOPBACK)) == (IFF_UP | IFF_RUNNING) {
+                    var addr = addrPointer.pointee
                     if addr.sa_family == UInt8(AF_INET) || addr.sa_family == UInt8(AF_INET6) {
                         var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                         if (getnameinfo(&addr, socklen_t(addr.sa_len), &hostname, socklen_t(hostname.count), nil, socklen_t(0), NI_NUMERICHOST) == 0) {
@@ -137,7 +139,7 @@ public struct JKGlobalTools {
                         }
                     }
                 }
-                ptr = ptr!.pointee.ifa_next
+                ptr = current.pointee.ifa_next
             }
             freeifaddrs(ifaddr)
         }
@@ -183,7 +185,7 @@ public struct JKGlobalTools {
         }
     }
     
-    // MARK: 1.7、获取连接wifi的ip地址
+    // MARK: 1.8、获取连接wifi的ip地址
     /// 获取连接wifi的ip地址,
     public static func getWiFiIP() -> String? {
         var address: String?
@@ -193,16 +195,17 @@ public struct JKGlobalTools {
               let firstAddr = ifaddr else { return nil }
         for ifptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
             let interface = ifptr.pointee
+            guard let addrPointer = interface.ifa_addr else { continue }
             // Check for IPV4 or IPV6 interface
-            let addrFamily = interface.ifa_addr.pointee.sa_family
+            let addrFamily = addrPointer.pointee.sa_family
             if addrFamily == UInt8(AF_INET) || addrFamily == UInt8(AF_INET6) {
                 // Check interface name
                 let name = String(cString: interface.ifa_name)
                 if name == "en0" {
                     // Convert interface address to a human readable string
-                    var addr = interface.ifa_addr.pointee
+                    var addr = addrPointer.pointee
                     var hostName = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    getnameinfo(&addr, socklen_t(interface.ifa_addr.pointee.sa_len), &hostName, socklen_t(hostName.count), nil, socklen_t(0), NI_NUMERICHOST)
+                    getnameinfo(&addr, socklen_t(addrPointer.pointee.sa_len), &hostName, socklen_t(hostName.count), nil, socklen_t(0), NI_NUMERICHOST)
                     address = String(cString: hostName)
                 }
             }
@@ -211,7 +214,7 @@ public struct JKGlobalTools {
         return address
     }
     
-    // MARK: 1.8、获取连接wifi的名字和mac地址(BSSID), 需要定位权限和添加Access WiFi information
+    // MARK: 1.9、获取连接wifi的名字和mac地址(BSSID), 需要定位权限和添加Access WiFi information
     /// 获取连接wifi的名字和mac地址, 需要定位权限和添加Access WiFi information
     public static func getWifiNameWithMac() async -> (wifiName: String?, macIP: String?) {
         if #available(iOS 14.0, *) {

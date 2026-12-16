@@ -66,6 +66,8 @@ public class JKDiamondView: UIView {
     
     /// 渐变遮罩层（用于裁剪渐变层为菱形）
     private let gradientMaskLayer = CAShapeLayer()
+    /// 背景图片遮罩层（复用一个 layer，避免每次布局都新建并丢失动画）
+    private let backgroundMaskLayer = CAShapeLayer()
     
     /// 边框层（用于描边，在最上层）
     private let strokeLayer = CAShapeLayer()
@@ -150,9 +152,14 @@ public class JKDiamondView: UIView {
             cornerRadii.bottomLeft = max(0, cornerRadii.bottomLeft)
             cornerRadii.bottomRight = max(0, cornerRadii.bottomRight)
             cornerRadii.topRight = max(0, cornerRadii.topRight)
-            updatePath(animated: false)
+            // 动画路径更新由 setCornerRadius 统一触发，避免提前更新导致动画起始值变成新值
+            if !isUpdatingCornerForAnimation {
+                updatePath(animated: false)
+            }
         }
     }
+    /// 是否正在为动画准备新的圆角数据（此时暂不更新路径）
+    private var isUpdatingCornerForAnimation = false
 
     // MARK: - Init
 
@@ -182,12 +189,15 @@ public class JKDiamondView: UIView {
         // 添加渐变层
         gradientLayer.startPoint = gradientStartPoint
         gradientLayer.endPoint = gradientEndPoint
+        gradientMaskLayer.fillColor = UIColor.white.cgColor
         gradientLayer.mask = gradientMaskLayer
         gradientLayer.isHidden = true  // 默认隐藏，只有设置了渐变色才显示
         layer.insertSublayer(gradientLayer, above: fillLayer)
         
         // 添加背景图片视图到 subview（中间层）
         addSubview(backgroundImageView)
+        backgroundMaskLayer.fillColor = UIColor.white.cgColor
+        backgroundImageView.layer.mask = backgroundMaskLayer
         
         // 添加边框层到 layer（最上层）
         strokeLayer.fillColor = nil
@@ -208,6 +218,9 @@ public class JKDiamondView: UIView {
         
         // 渐变层占满整个 bounds
         gradientLayer.frame = bounds
+        // CAShapeLayer 作为 mask 时必须有 frame/bounds，否则会把内容裁成空
+        gradientMaskLayer.frame = gradientLayer.bounds
+        backgroundMaskLayer.frame = backgroundImageView.bounds
         
         // 确保图层顺序正确
         if let fillIndex = layer.sublayers?.firstIndex(where: { $0 === fillLayer }) {
@@ -351,11 +364,15 @@ public class JKDiamondView: UIView {
             inset: lineWidth / 2.0
         )
         
-        let maskLayer = CAShapeLayer()
-        maskLayer.path = insetPath.cgPath
-        maskLayer.fillColor = UIColor.white.cgColor
-        
-        backgroundImageView.layer.mask = maskLayer
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backgroundMaskLayer.frame = backgroundImageView.bounds
+        backgroundMaskLayer.fillColor = UIColor.white.cgColor
+        backgroundMaskLayer.path = insetPath.cgPath
+        if backgroundImageView.layer.mask !== backgroundMaskLayer {
+            backgroundImageView.layer.mask = backgroundMaskLayer
+        }
+        CATransaction.commit()
     }
     
     /// 创建精确的内缩路径
@@ -560,9 +577,13 @@ public class JKDiamondView: UIView {
         case .bottomLeft: cr.bottomLeft = r
         case .bottomRight: cr.bottomRight = r
         }
-        self.cornerRadii = cr
         if animated {
+            isUpdatingCornerForAnimation = true
+            self.cornerRadii = cr
+            isUpdatingCornerForAnimation = false
             self.updatePath(animated: true, animationDuration: animationDuration)
+        } else {
+            self.cornerRadii = cr
         }
     }
 

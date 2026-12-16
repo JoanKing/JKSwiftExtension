@@ -9,6 +9,11 @@ import UIKit
 
 @propertyWrapper public struct JKDecodeString: Codable {
     public var wrappedValue: String?
+    
+    public init(wrappedValue: String?) {
+        self.wrappedValue = wrappedValue
+    }
+    
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         /// 返回的数据类型
@@ -27,5 +32,15 @@ import UIKit
             }
         }
         wrappedValue = string
+    }
+    
+    public func encode(to encoder: Encoder) throws {
+        // 与 init(from:) 对应，按单值 String? 编码，避免默认生成的 {"wrappedValue": ...} 无法被自身解码
+        var container = encoder.singleValueContainer()
+        if let value = wrappedValue {
+            try container.encode(value)
+        } else {
+            try container.encodeNil()
+        }
     }
 }

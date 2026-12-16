@@ -163,9 +163,12 @@ class PickerViewBuilder: UIPickerView, UIPickerViewDelegate, UIPickerViewDataSou
         self.dataArray = dataSource
         self.delegate = self
         self.dataSource = self
-        currentSelectRow = component
-        self.selectRow(component, inComponent: 0, animated: true)
+        // contentCallBack 之前未保存，导致初始回调丢失；component 作为初始选中行需做越界保护
+        self.rowAndComponentCallBack = contentCallBack
+        let initialRow = min(max(component, 0), max(0, dataSource.count - 1))
+        currentSelectRow = initialRow
         self.reloadAllComponents()
+        self.selectRow(initialRow, inComponent: 0, animated: false)
     }
     
     required init?(coder aDecoder: NSCoder) {

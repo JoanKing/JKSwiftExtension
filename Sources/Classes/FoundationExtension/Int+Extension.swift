@@ -22,8 +22,19 @@ public extension JKPOP where Base == Int {
     /// - Parameter within: 0..<10
     /// - Returns: 返回区间内的随机数
     static func random(within: Range<Int>) -> Int {
-        let delta = within.upperBound - within.lowerBound
-        return within.lowerBound + Int(arc4random_uniform(UInt32(delta)))
+        // 使用标准库实现，避免区间跨度过大时 UInt32(delta) 溢出崩溃
+        return Int.random(in: within)
+    }
+    
+    // MARK: 1.3、取区间内的多个随机数（可重复），如取 0..<10 之间的随机数
+    /// 取区间内的多个随机数（可重复），如取 0..<10 之间的随机数
+    /// - Parameters:
+    ///   - within: 取值区间，如 0..<10
+    ///   - count: 随机数个数，默认 1
+    /// - Returns: 返回区间内的随机数数组；count <= 0 时返回空数组
+    static func random(within: Range<Int>, count: Int = 1) -> [Int] {
+        guard count > 0 else { return [] }
+        return (0..<count).map { _ in Int.random(in: within) }
     }
 }
 

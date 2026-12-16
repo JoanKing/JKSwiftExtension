@@ -55,22 +55,15 @@ public extension JKPOP where Base: NSDecimalNumberHandler {
     
     // MARK: 1.2、一个数字能否整除另外一个数字
     static func isDivisible(value1: Any, value2: Any) -> Bool {
-        let value = decimalNumberHandlerValue(type: .dividing, value1: value1, value2: value2, roundingMode: .down, scale: 3, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false).stringValue
-        // 被除数四0
-        guard value != "NaN" else { return false }
-        // 除数是0
-        guard let intValue = value.jk.toInt(), intValue != 0 else { return false }
-        let valueArray = value.jk.separatedByString(with: ".")
-        // 没有小数代表是整除
-        guard valueArray.count > 1 else {
-            return true
-        }
-        let decimalValue = valueArray[1]
-        // 有小数的情况
-        guard decimalValue.count == 1, decimalValue == "0" else {
-            return false
-        }
-        return true
+        let one = NSDecimalNumber(string: "\(value1)")
+        let two = NSDecimalNumber(string: "\(value2)")
+        // 被除数/除数为 NaN，或除数为 0
+        guard one.description != "NaN", two.description != "NaN",
+              two.compare(NSDecimalNumber.zero) != .orderedSame else { return false }
+        // 用“向下取整后的商 × 除数 == 被除数”判断整除，避免按保留 3 位小数的商做字符串判断（如 1000/999 被误判）
+        let handler = NSDecimalNumberHandler(roundingMode: .down, scale: 0, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
+        let quotient = one.dividing(by: two, withBehavior: handler)
+        return quotient.multiplying(by: two).compare(one) == .orderedSame
     }
     
     // MARK:1.3、两个数字之间的计算
@@ -139,5 +132,3 @@ public extension JKPOP where Base: NSDecimalNumberHandler {
         return result
     }
 }
-
-

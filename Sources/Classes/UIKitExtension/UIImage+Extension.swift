@@ -40,7 +40,7 @@ public extension JKPOP where Base: UIImage {
         }
         // 绘制路线
         contentRef.addPath(UIBezierPath(roundedRect: rect,
-                                        byRoundingCorners: UIRectCorner.allCorners,
+                                        byRoundingCorners: corners,
                                         cornerRadii: CGSize(width: radius, height: radius)).cgPath)
         // 裁剪
         contentRef.clip()
@@ -131,17 +131,18 @@ public extension JKPOP where Base: UIImage {
     /// alpha: 透明度
     /// - Returns: newImage
     func imageByApplayingAlpha(_ alpha: CGFloat) -> UIImage {
-        UIGraphicsBeginImageContext(base.size)
+        guard let cgImage = self.base.cgImage,
+              base.size.width > 0, base.size.height > 0 else { return self.base }
+        UIGraphicsBeginImageContextWithOptions(base.size, false, base.scale)
+        defer { UIGraphicsEndImageContext() }
         let context = UIGraphicsGetCurrentContext()
         let area = CGRect(x: 0, y: 0, width: base.size.width, height: base.size.height)
         context?.scaleBy(x: 1, y: -1)
         context?.translateBy(x: 0, y: -area.height)
         context?.setBlendMode(.multiply)
         context?.setAlpha(alpha)
-        context?.draw(self.base.cgImage!, in: area)
-        let newImage = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        return newImage ?? self.base
+        context?.draw(cgImage, in: area)
+        return UIGraphicsGetImageFromCurrentImageContext() ?? self.base
     }
     
     // MARK: 1.6、裁剪给定区域
@@ -223,7 +224,8 @@ public extension JKPOP where Base: UIImage {
         // 关闭上下文
         UIGraphicsEndImageContext()
         
-        return image!
+        // 获取失败时返回原图，避免强解包崩溃
+        return image ?? self.base
     }
     
     // MARK: 1.10、添加图片水印
@@ -310,7 +312,7 @@ public extension JKPOP where Base: UIImage {
         UIGraphicsBeginImageContextWithOptions(drawSize, false, self.base.scale)
         color.setFill()
         UIRectFill(drawRect)
-        self.base.draw(in: drawRect, blendMode: CGBlendMode.destinationIn, alpha: 1.0)
+        self.base.draw(in: drawRect, blendMode: blendMode, alpha: 1.0)
         guard let tintedImage = UIGraphicsGetImageFromCurrentImageContext() else {
             return nil
         }
@@ -322,21 +324,30 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter point: 图片上某个点
     /// - Returns: 返回某个点的 UIColor
     func pixelColor(_ point: CGPoint) -> UIColor? {
-        if point.x < 0 || point.x > base.size.width || point.y < 0 || point.y > base.size.height {
+        guard let cgImage = base.cgImage,
+              base.size.width > 0, base.size.height > 0,
+              let provider = cgImage.dataProvider,
+              let data = provider.data,
+              let bytes = CFDataGetBytePtr(data) else {
             return nil
         }
+        let bytesPerPixel = cgImage.bitsPerPixel / 8
+        guard bytesPerPixel >= 3 else { return nil }
+        // point 是 UI 坐标(point)，需要按 scale 换算成图片像素坐标
+        let pixelX = Int(point.x * CGFloat(cgImage.width) / base.size.width)
+        let pixelY = Int(point.y * CGFloat(cgImage.height) / base.size.height)
+        guard pixelX >= 0, pixelY >= 0,
+              pixelX < cgImage.width, pixelY < cgImage.height else {
+            return nil
+        }
+        let offset = pixelY * cgImage.bytesPerRow + pixelX * bytesPerPixel
+        let dataLength = CFDataGetLength(data)
+        guard offset >= 0, offset + 2 < dataLength else { return nil }
         
-        let provider = self.base.cgImage!.dataProvider
-        let providerData = provider!.data
-        let data = CFDataGetBytePtr(providerData)
-        
-        let numberOfComponents: CGFloat = 4.0
-        let pixelData = (base.size.width * point.y + point.x) * numberOfComponents
-        
-        let r = CGFloat(data![Int(pixelData)]) / 255.0
-        let g = CGFloat(data![Int(pixelData) + 1]) / 255.0
-        let b = CGFloat(data![Int(pixelData) + 2]) / 255.0
-        let a = CGFloat(data![Int(pixelData) + 3]) / 255.0
+        let r = CGFloat(bytes[offset]) / 255.0
+        let g = CGFloat(bytes[offset + 1]) / 255.0
+        let b = CGFloat(bytes[offset + 2]) / 255.0
+        let a = (bytesPerPixel >= 4 && offset + 3 < dataLength) ? CGFloat(bytes[offset + 3]) / 255.0 : 1.0
         
         return UIColor(red: r, green: g, blue: b, alpha: a)
     }
@@ -405,21 +416,18 @@ public extension JKPOP where Base: UIImage {
     }
     
     private func transparentColor(colorMasking: [CGFloat]) -> UIImage? {
-        defer {
-            UIGraphicsEndImageContext()
-        }
         guard let rawImageRef = self.base.cgImage, let maskedImageRef = rawImageRef.copy(maskingColorComponents: colorMasking) else {
             return nil
         }
         UIGraphicsBeginImageContext(self.base.size)
+        defer { UIGraphicsEndImageContext() }
         guard let context: CGContext = UIGraphicsGetCurrentContext() else {
             return nil
         }
         context.translateBy(x: 0.0, y: self.base.size.height)
         context.scaleBy(x: 1.0, y: -1.0)
         context.draw(maskedImageRef, in: CGRect(x: 0, y: 0, width: self.base.size.width, height: self.base.size.height))
-        let result = UIGraphicsGetImageFromCurrentImageContext()
-        return result
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
 }
 
@@ -561,22 +569,21 @@ public extension JKPOP where Base: UIImage {
                          locations:[CGFloat]? = nil,
                          direction: JKImageGradientDirection = .horizontal) -> UIImage? {
         if colors.count == 0 { return nil }
+        guard size.width > 0, size.height > 0 else { return nil }
         if colors.count == 1 {
-            return image(color: colors[0])
+            return image(color: colors[0], size: size, corners: .allCorners, radius: radius)
         }
-        UIGraphicsBeginImageContext(size)
+        UIGraphicsBeginImageContextWithOptions(size, false, UIScreen.main.scale)
+        defer { UIGraphicsEndImageContext() }
         let context = UIGraphicsGetCurrentContext()
         let path = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: size.width, height: size.height), cornerRadius: radius)
         path.addClip()
         context?.addPath(path.cgPath)
-        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors.map{$0.cgColor} as CFArray, locations: locations?.map { CGFloat($0) }) else { return nil
-        }
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors.map{$0.cgColor} as CFArray, locations: locations?.map { CGFloat($0) }) else { return nil }
         let directionPoint = direction.point(size: size)
         context?.drawLinearGradient(gradient, start: directionPoint.0, end: directionPoint.1, options: .drawsBeforeStartLocation)
         
-        let image = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        return image
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
 }
 
@@ -612,6 +619,7 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter scale: 要缩放的 宽高比 系数
     /// - Returns: 等比缩放 后的图片
     func scaleTo(scale: CGFloat) -> UIImage? {
+        guard scale > 0, self.base.size.width > 0, self.base.size.height > 0 else { return self.base }
         let reSize = CGSize(width: self.base.size.width * scale, height: self.base.size.height * scale)
         // UIGraphicsBeginImageContext(reSize)
         /**
@@ -620,16 +628,10 @@ public extension JKPOP where Base: UIImage {
          opaque：透明度，不透明设为true
          scale： 缩放因子，设0时系统自动设置缩放比例图片清晰；设1.0时模糊
          */
-        // 防止size：(0, 0)崩溃
-        var drawSize = reSize
-        if drawSize.width <= 0 || drawSize.height <= 0 {
-            drawSize = CGSize(width: 1, height: 1)
-        }
-        UIGraphicsBeginImageContextWithOptions(reSize, false, UIScreen.main.scale);
+        UIGraphicsBeginImageContextWithOptions(reSize, false, UIScreen.main.scale)
+        defer { UIGraphicsEndImageContext() }
         self.base.draw(in: CGRect(x: 0, y: 0, width: reSize.width, height: reSize.height))
-        let reSizeImage = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        return reSizeImage
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
     
     // MARK: 3.3、按指定尺寸等比缩放
@@ -637,9 +639,9 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter size: 要缩放的尺寸
     /// - Returns: 缩放后的图片
     func scaleTo(size: CGSize) -> UIImage? {
-        if self.base.cgImage == nil { return nil }
-        var w = CGFloat(self.base.cgImage!.width)
-        var h = CGFloat(self.base.cgImage!.height)
+        guard size.width > 0, size.height > 0, let cgImage = self.base.cgImage else { return nil }
+        var w = CGFloat(cgImage.width)
+        var h = CGFloat(cgImage.height)
         let verticalRadio = size.height / h
         let horizontalRadio = size.width / w
         var radio: CGFloat = 1
@@ -653,10 +655,9 @@ public extension JKPOP where Base: UIImage {
         let xPos = (size.width - w) / 2
         let yPos = (size.height - h) / 2
         UIGraphicsBeginImageContext(size)
+        defer { UIGraphicsEndImageContext() }
         base.draw(in: CGRect(x: xPos, y: yPos, width: w, height: h))
-        let scaledImage = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        return scaledImage
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
     
     // MARK: 3.4、图片中间 1x1 拉伸, 如气泡一般
@@ -718,6 +719,23 @@ public extension JKPOP where Base: UIImage {
         if base.imageOrientation == .up {
             return self.base
         }
+        guard let cgImage = base.cgImage,
+              base.size.width > 0, base.size.height > 0 else { return self.base }
+        let scale = base.scale
+        let pixelWidth = Int(round(base.size.width * scale))
+        let pixelHeight = Int(round(base.size.height * scale))
+        guard pixelWidth > 0, pixelHeight > 0,
+              let ctx = CGContext(data: nil,
+                                  width: pixelWidth,
+                                  height: pixelHeight,
+                                  bitsPerComponent: 8,
+                                  bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return self.base
+        }
+        // 统一使用 RGB 位图上下文，避免灰度/CMYK 或 CIImage 图像创建上下文失败
+        ctx.scaleBy(x: scale, y: scale)
         var transform: CGAffineTransform = CGAffineTransform.identity
         switch base.imageOrientation {
         case .down, .downMirrored:
@@ -742,16 +760,15 @@ public extension JKPOP where Base: UIImage {
         default:
             break
         }
-        let ctx: CGContext = CGContext(data: nil, width: Int(base.size.width), height: Int(base.size.height), bitsPerComponent: (self.base.cgImage?.bitsPerComponent)!, bytesPerRow: 0, space: (self.base.cgImage?.colorSpace)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.concatenate(transform)
         switch base.imageOrientation {
         case .left, .leftMirrored, .right, .rightMirrored:
-            ctx.draw(self.base.cgImage!, in: CGRect(x: 0, y: 0, width: base.size.height, height: base.size.width))
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: base.size.height, height: base.size.width))
         default:
-            ctx.draw(self.base.cgImage!, in: CGRect(x: 0, y: 0, width: base.size.width, height: base.size.height))
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: base.size.width, height: base.size.height))
         }
-        let cgImage: CGImage = ctx.makeImage()!
-        return UIImage(cgImage: cgImage)
+        guard let output = ctx.makeImage() else { return self.base }
+        return UIImage(cgImage: output, scale: scale, orientation: .up)
     }
 }
 
@@ -797,7 +814,9 @@ public extension JKPOP where Base: UIImage {
         for _ in 0..<6 {
             count = count + 1
             compression = (max + min) / 2
-            data = self.base.jpegData(compressionQuality: compression)!
+            // jpegData 对 CIImage 等图像可能返回 nil，避免强解包
+            guard let newData = self.base.jpegData(compressionQuality: compression) else { return nil }
+            data = newData
             if CGFloat(data.count) < CGFloat(maxSize) * 0.9 {
                 min = compression
             } else if data.count > maxSize {
@@ -824,7 +843,8 @@ public extension JKPOP where Base: UIImage {
         guard var data = self.base.jpegData(compressionQuality: compress) else { return nil }
         while data.count > maxSize && compress > 0.01 {
             compress -= 0.02
-            data = self.base.jpegData(compressionQuality: compress)!
+            guard let newData = self.base.jpegData(compressionQuality: max(0, compress)) else { break }
+            data = newData
         }
         return data
     }
@@ -870,7 +890,7 @@ public extension JKPOP where Base: UIImage {
                                       width: Int(resizeSize.width),
                                       height: Int(resizeSize.height),
                                       bitsPerComponent: cgImage.bitsPerComponent,
-                                      bytesPerRow: cgImage.bytesPerRow,
+                                      bytesPerRow: 0,
                                       space: colorSpace,
                                       bitmapInfo: cgImage.bitmapInfo.rawValue) else { return nil }
         context.interpolationQuality = .high
@@ -1087,10 +1107,10 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter data: 资源
     /// - Returns: 返回资源格式（png/gif/jpeg...）
     static func checkImageDataType(data: Data?) -> DataType {
-        guard data != nil else {
+        guard let data = data, let first = data.first else {
             return .defaultType
         }
-        let c = data![0]
+        let c = first
         switch (c) {
         case 0xFF:
             return .jpeg
@@ -1252,10 +1272,9 @@ public extension JKPOP where Base: UIImage {
         var delays = [Int]()
         // Fill arrays
         for index in 0..<count {
-            // Add image
-            if let image = CGImageSourceCreateImageAtIndex(source, index, nil) {
-                images.append(image)
-            }
+            // 某帧解码失败时跳过，保证 images 与 delays 一一对应
+            guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
+            images.append(image)
             // At it's delay in cs
             let delaySeconds = delayForImageAtIndex(Int(index), source: source)
             // Seconds to ms
@@ -1275,9 +1294,9 @@ public extension JKPOP where Base: UIImage {
         var frames = [UIImage]()
         var frame: UIImage
         var frameCount: Int
-        for index in 0..<count {
-            frame = UIImage(cgImage: images[Int(index)])
-            frameCount = Int(delays[Int(index)] / gcd)
+        for index in 0..<images.count {
+            frame = UIImage(cgImage: images[index])
+            frameCount = max(1, Int(delays[index] / gcd))
             for _ in 0..<frameCount {
                 frames.append(frame)
             }
@@ -1289,8 +1308,11 @@ public extension JKPOP where Base: UIImage {
         var delay = 0.1
         // Get dictionaries
         let cfProperties = CGImageSourceCopyPropertiesAtIndex(source, index, nil)
-        let gifPropertiesPointer = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: 0)
+        // 需要分配至少 1 个指针的空间：CFDictionaryGetValueIfPresent 会写入一个指针
+        let gifPropertiesPointer = UnsafeMutablePointer<UnsafeRawPointer?>.allocate(capacity: 1)
+        gifPropertiesPointer.initialize(to: nil)
         defer {
+            gifPropertiesPointer.deinitialize(count: 1)
             gifPropertiesPointer.deallocate()
         }
         let unsafePointer = Unmanaged.passUnretained(kCGImagePropertyGIFDictionary).toOpaque()
@@ -1322,39 +1344,20 @@ public extension JKPOP where Base: UIImage {
         for val in array {
             gcd = gcdForPair(val, gcd)
         }
-        return gcd
+        return gcd == 0 ? 1 : gcd
     }
     
     private static func gcdForPair(_ lhs: Int?, _ rhs: Int?) -> Int {
-        var lhs = lhs
-        var rhs = rhs
-        // Check if one of them is nil
-        if rhs == nil || lhs == nil {
-            if rhs != nil {
-                return rhs!
-            } else if lhs != nil {
-                return lhs!
-            } else {
-                return 0
-            }
-        }
-        // Swap for modulo
-        if lhs! < rhs! {
-            let ctp = lhs
+        var lhs = abs(lhs ?? 0)
+        var rhs = abs(rhs ?? 0)
+        if lhs < rhs { swap(&lhs, &rhs) }
+        // 余数为 0 时结束，避免 gcd 为 0 时对 0 取余崩溃
+        while rhs != 0 {
+            let rest = lhs % rhs
             lhs = rhs
-            rhs = ctp
+            rhs = rest
         }
-        // Get greatest common divisor
-        var rest: Int
-        while true {
-            rest = lhs! % rhs!
-            if rest == 0 {
-                return rhs!
-            } else {
-                lhs = rhs
-                rhs = rest
-            }
-        }
+        return lhs
     }
 }
 
@@ -1608,19 +1611,21 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter value: 值越大马赛克就越大(使用默认)
     /// - Returns: 全图马赛克的图片
     func pixAll(value: Int? = nil) -> UIImage? {
-        guard let filter = CIFilter(name: "CIPixellate") else {
+        guard let filter = CIFilter(name: "CIPixellate"),
+              let inputImage = CIImage(image: self.base) else {
             return nil
         }
-        let context = CIContext(options: nil)
-        let inputImage = CIImage(image: self.base)
         filter.setValue(inputImage, forKey: kCIInputImageKey)
-        if value != nil {
+        if let value = value {
             // 值越大马赛克就越大(使用默认)
             filter.setValue(value, forKey: kCIInputScaleKey)
         }
-        let fullPixellatedImage = filter.outputImage
-        let cgImage = context.createCGImage(fullPixellatedImage!, from: fullPixellatedImage!.extent)
-        return UIImage(cgImage: cgImage!)
+        guard let fullPixellatedImage = filter.outputImage else { return nil }
+        let context = CIContext(options: nil)
+        guard let cgImage = context.createCGImage(fullPixellatedImage, from: fullPixellatedImage.extent) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
     }
     
     // MARK: 8.3、检测人脸/二维码的frame
@@ -1701,19 +1706,23 @@ public extension JKPOP where Base: UIImage {
                                                     return nil
                                                 }
             // 由于CIRadialGradient滤镜创建的是一张无限大小的图，所以在使用之前先对它进行裁剪
-            let radialGradientOutputImage = radialGradient.outputImage!.cropped(to: inputImage.extent)
+            guard let radialGradientOutputImage = radialGradient.outputImage?.cropped(to: inputImage.extent) else {
+                continue
+            }
             if maskImage == nil {
                 maskImage = radialGradientOutputImage
-            } else {
-                maskImage = CIFilter(name: "CISourceOverCompositing",
+            } else if let composited = CIFilter(name: "CISourceOverCompositing",
                                      parameters: [
                                         kCIInputImageKey : radialGradientOutputImage,
                                         kCIInputBackgroundImageKey : maskImage as Any
-                                     ])!.outputImage
+                                     ])?.outputImage {
+                maskImage = composited
             }
         }
         // 用CIBlendWithMask滤镜把马赛克图、原图、蒙版图混合起来
-        let blendFilter = CIFilter(name: "CIBlendWithMask")!
+        guard let blendFilter = CIFilter(name: "CIBlendWithMask") else {
+            return nil
+        }
         blendFilter.setValue(fullPixellatedImage, forKey: kCIInputImageKey)
         blendFilter.setValue(inputImage, forKey: kCIInputBackgroundImageKey)
         blendFilter.setValue(maskImage, forKey: kCIInputMaskImageKey)

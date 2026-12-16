@@ -13,10 +13,10 @@ public extension JKPOP where Base: UIImageView {
     /// 加载本地的gif图片
     /// - Parameter name: 图片的名字
     func loadGif(name: String) {
-        DispatchQueue.global().async {
+        DispatchQueue.global().async { [weak base = self.base] in
             let image = UIImage.jk.gif(name: name)
             DispatchQueue.main.async {
-                self.base.image = image
+                base?.image = image
             }
         }
     }
@@ -26,10 +26,10 @@ public extension JKPOP where Base: UIImageView {
     /// - Parameter asset: asset 里面的图片名字
     @available(iOS 9.0, *)
     func loadGif(asset: String) {
-        DispatchQueue.global().async {
+        DispatchQueue.global().async { [weak base = self.base] in
             let image = UIImage.jk.gif(asset: asset)
             DispatchQueue.main.async {
-                self.base.image = image
+                base?.image = image
             }
         }
     }
@@ -39,12 +39,11 @@ public extension JKPOP where Base: UIImageView {
     /// - Parameter url: gif图片的网络地址
     @available(iOS 9.0, *)
     func loadGif(url: String) {
-        DispatchQueue.global().async {
+        DispatchQueue.global().async { [weak base = self.base] in
             let image = UIImage.jk.gif(url: url)
             DispatchQueue.main.async {
-                self.base.image = image
+                base?.image = image
             }
         }
     }
 }
-

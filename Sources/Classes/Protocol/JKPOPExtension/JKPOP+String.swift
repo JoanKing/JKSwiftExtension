@@ -11,7 +11,7 @@ import UIKit
 extension String: JKPOPCompatible {}
 extension NSString: JKPOPCompatible {}
 
-extension JKPOP where Base: ExpressibleByStringLiteral {
+public extension JKPOP where Base: ExpressibleByStringLiteral {
     
     func numberCount() -> Int {
         guard let string = base as? String else {

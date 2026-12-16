@@ -376,7 +376,7 @@ extension DateExtensionViewController {
     // MARK: 1.11、从日期获取 星期(英文)
     @objc func test111() {
         let date = Date.jk.currentDate
-        JKPrint("从日期获取 星期", "\(date) 的 星期 为：\(date.jk.weekday)")
+        JKPrint("从日期获取 星期(英文)", "\(date) 的 星期 为：\(date.jk.weekday)")
     }
     
     // MARK: 1.10、从 Date 获取 毫秒

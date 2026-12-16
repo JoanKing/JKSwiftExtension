@@ -203,15 +203,19 @@ public extension JKPOP where Base: UITextField {
         guard !text.isEmpty else {
             return true
         }
-        guard let oldContent = self.base.text else {
-            return false
-        }
+        // 新建的 UITextField.text 为 nil，不能因此拒绝输入
+        let oldContent = self.base.text ?? ""
         // 输入新的内容
         var inputingContent = text
-        if let pastedTextField = self.base as? JKPastedTextField, isRemovePasteboardNewlineCharacters, pastedTextField.isPasting {
+        // 一次 shouldChange 回调消费掉粘贴标记，无论是否启用换行清理都复位，避免影响后续普通输入
+        let pastedTextField = self.base as? JKPastedTextField
+        let isPasting = pastedTextField?.isPasting ?? false
+        if isPasting {
+            pastedTextField?.isPasting = false
+        }
+        if isPasting, isRemovePasteboardNewlineCharacters {
             // 复制内容，只处理前后的空格和换行
             inputingContent = inputingContent.jk.removeAllLineAndSapcefeed
-            pastedTextField.isPasting = false
             if let weakRegex = regex, !JKRegexHelper.match(inputingContent, pattern: weakRegex) {
                 return false
             }

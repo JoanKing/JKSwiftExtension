@@ -68,8 +68,10 @@ public extension Array {
         return result
     }
     
-    /// 随机取出几个元素
+    // MARK: 1.5、随机取出数组
+    /// 随机取出数组
     subscript (randomPick n: Int) -> [Element] {
+        guard n >= 0 else { return [] }
         guard n <= self.count else { return self }
         var copy = self
         for i in stride(from: count - 1, to: count - n - 1, by: -1) {

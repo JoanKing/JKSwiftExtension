@@ -18,6 +18,8 @@ public enum JKDashLineDirection: Int {
 
 /// 由本扩展添加的渐变层名字，用于精确移除，避免误删用户自己的渐变层
 private let jkGradientLayerName = "JKSwiftExtension.GradientLayer"
+/// 由本扩展添加的水印层名字，用于重复调用时清理旧水印
+private let jkWaterMarkLayerName = "JKSwiftExtension.WaterMarkLayer"
 
 extension UIView: JKPOPCompatible {}
 // MARK: - 一、机型的判断
@@ -949,6 +951,8 @@ public extension JKPOP where Base: UIView {
     func addWater(markText: String, textColor: UIColor = UIColor.black, font: UIFont = UIFont.systemFont(ofSize: 12)) {
         // 空文案或尺寸为 0 时不绘制，避免后面除零导致 NSInteger(inf) 崩溃
         guard !markText.isEmpty, self.base.jk.width > 0, self.base.jk.height > 0 else { return }
+        // 重复调用时先移除旧水印，避免图层不断累加
+        self.base.layer.sublayers?.filter { $0.name == jkWaterMarkLayerName }.forEach { $0.removeFromSuperlayer() }
         let waterMark = markText.jk.toNSString
         let textSize: CGSize = waterMark.size(withAttributes: [NSAttributedString.Key.font : font])
         let textWidth = markText.jk.rectWidth(font: font, size: CGSize(width: self.base.jk.width, height: CGFloat(MAXFLOAT)))
@@ -963,6 +967,7 @@ public extension JKPOP where Base: UIView {
                 // textLayer.backgroundColor = UIColor.randomColor().cgColor
                 //按当前屏幕分辨显示，否则会模糊
                 textLayer.contentsScale = UIScreen.main.scale
+                textLayer.name = jkWaterMarkLayerName
                 textLayer.font = font
                 textLayer.fontSize = font.pointSize
                 textLayer.foregroundColor = textColor.cgColor
@@ -992,10 +997,10 @@ public extension JKPOP where Base: UIView {
             drawSize = CGSize(width: 1, height: 1)
         }
         UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        defer { UIGraphicsEndImageContext() }
         guard let ctx = UIGraphicsGetCurrentContext() else { return nil }
         self.base.layer.render(in: ctx)
         let image = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
         return image
         // 下面的方法会导致子视图自动绘制
         /*
@@ -1030,6 +1035,11 @@ public extension JKPOP where Base: UIView {
     ///   - delta: 抖动偏移量（默认2）
     ///   - completion: 抖动动画结束后的回调
     func shake(direction: JKShakeDirection = .horizontal, times: Int = 3, interval: TimeInterval = 0.1, delta: CGFloat = 2, completion: (() -> Void)? = nil) {
+        // 记录原始 transform，抖动结束后恢复，避免重置为 identity 破坏调用方已有变换
+        shake(direction: direction, times: times, interval: interval, delta: delta, completion: completion, originalTransform: self.base.layer.affineTransform())
+    }
+    
+    private func shake(direction: JKShakeDirection, times: Int, interval: TimeInterval, delta: CGFloat, completion: (() -> Void)?, originalTransform: CGAffineTransform) {
         // 播放动画
         UIView.animate(withDuration: interval, animations: {
             switch direction {
@@ -1044,13 +1054,13 @@ public extension JKPOP where Base: UIView {
             // 如果当前是最后一次抖动，则将位置还原，并调用完成回调函数
             if (times == 0) {
                 UIView.animate(withDuration: interval, animations: { () -> Void in
-                    self.base.layer.setAffineTransform(CGAffineTransform.identity)
+                    self.base.layer.setAffineTransform(originalTransform)
                 }, completion: { (complete) -> Void in
                     completion?()
                 })
             } else {
                 // 如果当前不是最后一次抖动，则继续播放动画（总次数减1，偏移位置变成相反的）
-                self.shake(direction: direction, times: times - 1,  interval: interval, delta: delta * -1, completion:completion)
+                self.shake(direction: direction, times: times - 1, interval: interval, delta: delta * -1, completion: completion, originalTransform: originalTransform)
             }
         }
     }

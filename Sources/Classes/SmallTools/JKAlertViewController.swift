@@ -499,7 +499,7 @@ extension JKAlertViewController {
         var attr = [NSAttributedString.Key.font: UIFont.jk.textR(16),
                     NSAttributedString.Key.paragraphStyle: paragraphStyle]
         switch action.style {
-        case .destructive:
+        case .destructive, .red:
             attr[NSAttributedString.Key.font] = UIFont.jk.textSB(16)
             attr[NSAttributedString.Key.foregroundColor] = UIColor.red
         case .blue:
@@ -529,6 +529,7 @@ public class JKVerAlertViewController: JKAlertViewController {
     }
     
     public override func updateViewConstraints() {
+        super.updateViewConstraints()
         for btn in actionStackView.arrangedSubviews {
             actionStackView.removeArrangedSubview(btn)
             btn.removeFromSuperview()

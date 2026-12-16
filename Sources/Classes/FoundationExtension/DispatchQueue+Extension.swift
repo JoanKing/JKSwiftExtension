@@ -11,23 +11,25 @@ extension DispatchQueue: JKPOPCompatible {}
 // MARK: - 一、基本的扩展
 public extension JKPOP where Base == DispatchQueue {
     
-    private static var _onceTracker = [String]()
+    private static let onceLock = NSLock()
+    private static var _onceTracker = Set<String>()
     
     // MARK: 1.1、函数只被执行一次
-    /// 函数只被执行一次
+    /// 函数只被执行一次（线程安全）
     /// - Parameters:
     ///   - token: 函数标识
     ///   - block: 执行的闭包
     /// - Returns: 一次性函数
     static func once(token: String, block: () -> ()) {
+        // 先在锁内判定并登记 token，保证多线程下 block 只会执行一次，
+        // 同时避免在持锁期间执行 block 造成死锁
+        onceLock.lock()
         if _onceTracker.contains(token) {
+            onceLock.unlock()
             return
         }
-        objc_sync_enter(self)
-        defer {
-            objc_sync_exit(self)
-        }
-        _onceTracker.append(token)
+        _onceTracker.insert(token)
+        onceLock.unlock()
         block()
     }
 }

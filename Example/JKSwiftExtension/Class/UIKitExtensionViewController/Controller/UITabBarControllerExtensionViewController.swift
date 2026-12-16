@@ -23,6 +23,6 @@ extension UITabBarControllerExtensionViewController {
     
     // MARK: 1.01、当前选择索引
     @objc func test101() {
-        JKPrint("当前选择索引：\(UITabBarController.jk.selectedIdx)")
+        JKPrint("当前选择索引：\(UITabBarController.jk.selectedIdx.map(String.init) ?? "nil")")
     }
 }

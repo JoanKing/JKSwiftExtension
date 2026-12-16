@@ -216,8 +216,8 @@ public extension JKPOP where Base: UIViewController {
         }
     }
     
-    private func hook_viewDidLoad(animated: Bool) {
-        hook_viewDidLoad(animated: animated)
+    private func hook_viewDidLoad() {
+        hook_viewDidLoad()
     }
     
     private func hook_viewWillAppear(animated: Bool) {
@@ -231,11 +231,7 @@ public extension JKPOP where Base: UIViewController {
     }
     
     private func hook_present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
-        if viewControllerToPresent.presentationController == nil {
-            viewControllerToPresent.presentationController?.presentedViewController.dismiss(animated: false, completion: nil)
-            JKPrint("viewControllerToPresent.presentationController 不能为 nil")
-            return
-        }
+        // 未展示的 controller presentationController 为 nil 是正常状态，不能因此拦截 present
         hook_present(viewControllerToPresent, animated: flag, completion: completion)
     }
 }
@@ -251,5 +247,4 @@ public extension JKPOP where Base: UIViewController {
         hook_pushViewController(viewController, animated: animated)
     }
 }
-
 

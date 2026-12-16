@@ -54,10 +54,10 @@ public extension JKPOP where Base == Data {
     /// - Parameter count: 要追加的 0 字节数量。若 count <= 0 则返回原数据（不变）。
     /// - Returns: 追加了零字节后的新 Data。
     func paddedWithZeroBytes(_ count: Int) -> Data {
-        guard  self.base.count > 0 else { return self.base }
+        // Data(repeating:count:) 对负数会直接崩溃
+        guard count > 0 else { return self.base }
         var result = self.base
         result.append(Data(repeating: 0, count: count))
         return result
     }
 }
-

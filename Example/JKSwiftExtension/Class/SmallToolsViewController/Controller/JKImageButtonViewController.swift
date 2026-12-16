@@ -12,7 +12,7 @@ class JKImageButtonViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        setupImageButtons1()
+        setupImageButtons()
     }
     
     private func setupImageButtons1() {

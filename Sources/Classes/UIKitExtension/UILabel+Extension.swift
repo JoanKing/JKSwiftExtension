@@ -207,7 +207,7 @@ public extension JKPOP where Base: UILabel {
         var lineArr = [String]()
         for line in lines {
             let lineRange = CTLineGetStringRange(line as! CTLine)
-            let lineString = t.jk.sub(start: lineRange.location, length: lineRange.length)
+            let lineString = (t as NSString).substring(with: NSRange(location: lineRange.location, length: lineRange.length))
             lineArr.append(lineString as String)
         }
         return (lineArr.count, lineArr)
@@ -370,7 +370,7 @@ public extension JKPOP where Base: UILabel {
         for line in lines {
             // 安全的强制转换，因为我们知道类型
             let lineRange = CTLineGetStringRange(line as! CTLine)
-            let lineString = t.jk.sub(start: lineRange.location, length: lineRange.length)
+            let lineString = (t as NSString).substring(with: NSRange(location: lineRange.location, length: lineRange.length))
             lineArr.append(lineString as String)
         }
         return (lineArr.count, lineArr)
@@ -576,8 +576,24 @@ public extension JKPOP where Base: UILabel {
     /// 设置行间距
     /// - Parameter space: 行间距
     func setTextLineSpace(_ space: CGFloat) {
-        let attributedString = base.attributedText?.jk.setSpecificRangeTextLineSpace(lineSpace: space, alignment: base.textAlignment, range: NSRange(location: 0, length: base.text?.count ?? 0))
-        base.attributedText = attributedString
+        // attributedText 可能为空；范围必须使用 UTF-16 长度（String.count 会截断 emoji 等文本）
+        let source: NSAttributedString
+        if let attributed = base.attributedText {
+            source = attributed
+        } else {
+            guard let text = base.text, !text.isEmpty else { return }
+            // 保留 label 当前的字体/颜色/对齐方式，避免转成 attributedText 后样式丢失
+            var attributes: [NSAttributedString.Key: Any] = [:]
+            if let font = base.font { attributes[.font] = font }
+            if let color = base.textColor { attributes[.foregroundColor] = color }
+            let paragraphStyle = NSMutableParagraphStyle()
+            paragraphStyle.alignment = base.textAlignment
+            attributes[.paragraphStyle] = paragraphStyle
+            source = NSAttributedString(string: text, attributes: attributes)
+        }
+        base.attributedText = source.jk.setSpecificRangeTextLineSpace(lineSpace: space,
+                                                                      alignment: base.textAlignment,
+                                                                      range: NSRange(location: 0, length: source.length))
     }
     
     // MARK: 3.6、设置特定文字区域的下划线

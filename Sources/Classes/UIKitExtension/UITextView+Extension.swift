@@ -44,66 +44,33 @@ public extension JKPOP where Base: UITextView {
     // MARK: 2.2、转换特殊符号标签字段
     /// 转换特殊符号标签字段
     func resolveHashTags() {
-        let nsText: NSString = self.base.text! as NSString
-        // 使用默认设置的字体样式
-        let attrs = [NSAttributedString.Key.font : self.base.font!]
-        let attrString = NSMutableAttributedString(string: nsText as String, attributes:attrs)
-        
-        //用来记录遍历字符串的索引位置
-        var bookmark = 0
-        //用于拆分的特殊符号
-        let charactersSet = CharacterSet(charactersIn: "@#")
-        
-        //先将字符串按空格和分隔符拆分
-        let sentences: [String] = self.base.text.components(separatedBy: CharacterSet.whitespacesAndNewlines)
-        
-        for sentence in sentences {
-            // 如果是url链接则跳过
-            if !(sentence as String).jk.isValidUrl() {
-                // 再按特殊符号拆分
-                let words: [String] = sentence.components(separatedBy: charactersSet)
-                var bookmark2 = bookmark
-                for i in 0..<words.count {
-                    let word = words[i]
-                    let keyword = chopOffNonAlphaNumericCharacters(word as String)
-                    if keyword != "" && i > 0 {
-                        // 使用自定义的scheme来表示各种特殊链接，比如：mention:hangge
-                        // 使得这些字段会变蓝色且可点击
-                        // 匹配的范围
-                        let remainingRangeLength = min((nsText.length - bookmark2 + 1), word.count + 2)
-                        let remainingRange = NSRange(location: bookmark2 - 1, length: remainingRangeLength)
-                        // print(keyword, bookmark2, remainingRangeLength)
-                        // 获取转码后的关键字，用于url里的值
-                        //（确保链接的正确性，比如url链接直接用中文就会有问题）
-                        let encodeKeyword = keyword.addingPercentEncoding(withAllowedCharacters: CharacterSet.urlQueryAllowed)!
-                        // 匹配@某人
-                        var matchRange = nsText.range(of: "@\(keyword)", options: .literal, range: remainingRange)
-                        attrString.addAttribute(NSAttributedString.Key.link, value: "test1:\(encodeKeyword)", range: matchRange)
-                        // 匹配#话题#
-                        matchRange = nsText.range(of: "#\(keyword)#", options: .literal, range:remainingRange)
-                        attrString.addAttribute(NSAttributedString.Key.link, value: "test2:\(encodeKeyword)", range: matchRange)
-                        // attrString.addAttributes([NSAttributedString.Key.link : "test2:\(encodeKeyword)"], range: matchRange)
-                    }
-                    // 移动坐标索引记录
-                    bookmark2 += word.count + 1
-                }
+        guard let text = self.base.text, let font = self.base.font else { return }
+        let attributedString = NSMutableAttributedString(string: text, attributes: [.font: font])
+        // 原实现按 Character 累加位置且未判断 NSNotFound，含 #话题# 或多字节字符时会越界/直接崩溃；
+        // 改为基于 UTF-16 的 NSRegularExpression 匹配
+        let nsText = text as NSString
+        let fullRange = NSRange(location: 0, length: nsText.length)
+        let rules: [(pattern: String, scheme: String)] = [
+            // @提及：前面不能是字母/数字/下划线，关键字为连续的字母/数字（兼容中文）
+            ("(?<![A-Za-z0-9_])@([\\p{L}\\p{N}]+)", "test1:"),
+            // #话题#
+            ("#([\\p{L}\\p{N}]+)#", "test2:")
+        ]
+        for rule in rules {
+            guard let regex = try? NSRegularExpression(pattern: rule.pattern) else { continue }
+            for match in regex.matches(in: text, options: [], range: fullRange) {
+                let keywordRange = match.range(at: 1)
+                guard keywordRange.location != NSNotFound,
+                      keywordRange.location + keywordRange.length <= nsText.length else { continue }
+                let keyword = nsText.substring(with: keywordRange)
+                // 确保链接的正确性，比如 url 链接直接用中文就会有问题
+                guard let encodeKeyword = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { continue }
+                attributedString.addAttribute(.link, value: rule.scheme + encodeKeyword, range: match.range)
             }
-            // 移动坐标索引记录
-            bookmark += sentence.count + 1
         }
-        // print(nsText.length, bookmark)
-        // 最终赋值
-        self.base.attributedText = attrString
+        self.base.attributedText = attributedString
     }
     
-    /// 过滤部多余的非数字和字符的部分
-    /// - Parameter text: @hangge.123 -> @hangge
-    /// - Returns: 返回过滤后的字符串
-    private func chopOffNonAlphaNumericCharacters(_ text: String) -> String {
-        let nonAlphaNumericCharacters = CharacterSet.alphanumerics.inverted
-        let characterArray = text.components(separatedBy: nonAlphaNumericCharacters)
-        return characterArray[0]
-    }
 }
 
 // MARK: - 三、输入内容以及正则的配置
@@ -125,16 +92,20 @@ public extension JKPOP where Base: UITextView {
         guard !text.isEmpty else {
             return true
         }
-        guard let oldContent = self.base.text else {
-            return false
-        }
+        // 新建的 UITextView.text 为 nil，不能因此拒绝输入
+        let oldContent = self.base.text ?? ""
         
         // 输入新的内容
         var inputingContent = text
-        if let pastedTextView = self.base as? JKPastedTextView, pastedTextView.isPasting, isRemovePasteboardNewlineCharacters {
+        // 一次 shouldChange 回调消费掉粘贴标记，无论是否启用换行清理都复位，避免影响后续普通输入
+        let pastedTextView = self.base as? JKPastedTextView
+        let isPasting = pastedTextView?.isPasting ?? false
+        if isPasting {
+            pastedTextView?.isPasting = false
+        }
+        if isPasting, isRemovePasteboardNewlineCharacters {
             // 复制内容，只处理前后的空格和换行
             inputingContent = inputingContent.jk.removeBeginEndAllSapceAndLinefeed
-            pastedTextView.isPasting = false
             if let weakRegex = regex, !JKRegexHelper.match(inputingContent, pattern: weakRegex) {
                 
                 return false
@@ -286,4 +257,3 @@ public extension JKPOP where Base: UITextView {
         return selectedRangeLength
     }
 }
-

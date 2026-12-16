@@ -478,7 +478,7 @@ public extension UIButton {
                 }
             }
         }
-        self.invalidate()
+        self.stopTimer(reEnable: false)
         self.timer = DispatchSource.makeTimerSource(queue:DispatchQueue.global())
         self.timer?.schedule(deadline: .now(), repeating: .seconds(1))
         self.isTiming = true
@@ -493,7 +493,7 @@ public extension UIButton {
                     // 计时结束后，enable的条件
                     self.isEnabled = self.reEnableCond ?? true
                     self.isTiming = false
-                    self.invalidate()
+                    self.stopTimer(reEnable: false)
                 } else {
                     if let tb = timering {
                         tb(remainingCount)
@@ -550,10 +550,20 @@ public extension UIButton {
     // MARK: 4.5、销毁定时器
     /// 销毁定时器
     func invalidate() {
-        if self.timer != nil {
-            isEnabled = true
+        stopTimer(reEnable: true)
+    }
+    
+    /// 停止倒计时定时器（reEnable 为 false 时不改变按钮可用状态，供内部流程自行控制）
+    private func stopTimer(reEnable: Bool) {
+        let hadTimer = self.timer != nil
+        if hadTimer {
             self.timer?.cancel()
             self.timer = nil
+        }
+        self.isTiming = false
+        // 与原有 invalidate 行为一致：只有确实取消了定时器才恢复按钮可用
+        if reEnable, hadTimer {
+            self.isEnabled = true
         }
     }
     
@@ -605,9 +615,10 @@ public extension JKPOP where Base: UIButton {
     /// - Returns: 闭包事件
     func setHandleClick(controlEvents: UIControl.Event = .touchUpInside, buttonCallBack: ((_ button: UIButton?) -> ())?){
         base.swiftCallBack = buttonCallBack
-        // 先移除同一事件上的旧 target，避免重复调用导致回调被多次触发
-        base.removeTarget(base, action: #selector(base.swiftButtonAction), for: controlEvents)
-        base.addTarget(base, action: #selector(base.swiftButtonAction), for: controlEvents)
+        // 已经注册过就不再重复添加，只更新闭包，避免一次点击触发多次
+        if !base.jk_hasAction(#selector(base.swiftButtonAction), for: controlEvents) {
+            base.addTarget(base, action: #selector(base.swiftButtonAction), for: controlEvents)
+        }
     }
 }
 
@@ -645,5 +656,3 @@ public extension JKPOP where Base: UIButton {
         }
     }
 }
-
-

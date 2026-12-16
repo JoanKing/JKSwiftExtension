@@ -110,7 +110,7 @@ public struct JKRegexHelper {
     ///   - pattern: 匹配规则
     /// - Returns: 返回匹配的结果
     public static func match(_ input: String, pattern: String, options: NSRegularExpression.Options = []) -> Bool {
-        guard let regex: NSRegularExpression = try? NSRegularExpression(pattern: pattern, options: options) else {
+        guard let regex = compiledRegex(pattern: pattern, options: options) else {
             return false
         }
         let matches = regex.matches(in: input, options: [], range: NSMakeRange(0, input.utf16.count))
@@ -198,7 +198,7 @@ public struct JKRegexHelper {
     ///   - pattern: 匹配规则
     /// - Returns: 返回匹配的[NSRange]结果
     public static func matchRange(_ input: String, pattern: String, options: NSRegularExpression.Options = []) -> [NSRange] {
-        guard let regex: NSRegularExpression = try? NSRegularExpression(pattern: pattern, options: options) else {
+        guard let regex = compiledRegex(pattern: pattern, options: options) else {
             return []
         }
         let matches = regex.matches(in: input, options: [], range: NSMakeRange(0, input.utf16.count))
@@ -233,7 +233,7 @@ public struct JKRegexHelper {
     /// - Parameter userName: 用户姓名
     /// - Returns: 匹配结果
     public static func validateUserName(_ userName: String) -> Bool {
-        let pattern = "^[a-zA-Z\\u4E00-\\u9FA5]{1,20}"
+        let pattern = "^[a-zA-Z\\u4E00-\\u9FA5]{1,20}$"
         let pred = NSPredicate(format: "SELF MATCHES %@", pattern)
         let isMatch: Bool = pred.evaluate(with: userName)
         return isMatch
@@ -259,7 +259,7 @@ public struct JKRegexHelper {
     /// - Returns: 结果
     public static func matchesResult(content: String, pattern: String, options: NSRegularExpression.Options = []) -> [NSTextCheckingResult] {
         
-        guard let regex: NSRegularExpression = try? NSRegularExpression(pattern: pattern, options: options) else {
+        guard let regex = compiledRegex(pattern: pattern, options: options) else {
             return []
         }
         return regex.matches(in: content, options: [], range: NSMakeRange(0, content.utf16.count))

@@ -18,7 +18,9 @@ public extension JKPOP where Base: UISlider {
     /// - Returns: 闭包内容
     func setHandle(controlEvents: UIControl.Event = .valueChanged, sliderCallBack: ((Float?) -> ())?) {
         base.swiftCallBack = sliderCallBack
-        base.addTarget(base, action: #selector(base.sliderSwitchAction), for: controlEvents)
+        if !base.jk_hasAction(#selector(base.sliderSwitchAction), for: controlEvents) {
+            base.addTarget(base, action: #selector(base.sliderSwitchAction), for: controlEvents)
+        }
     }
 }
 

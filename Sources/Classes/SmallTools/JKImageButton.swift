@@ -118,7 +118,8 @@ open class JKImageButton: UIButton {
     /// Calculates the complete layout for the given size
     private func calculateLayout(for size: CGSize) -> Layout {
         // Check cache
-        if let cache = layoutCache, cache.size == size {
+        let signature = layoutSignature(for: size)
+        if let cache = layoutCache, cache.size == size, cache.signature == signature {
             return cache.layout
         }
         
@@ -151,9 +152,38 @@ open class JKImageButton: UIButton {
         }
         
         // Cache the result
-        layoutCache = LayoutCache(size: size, layout: layout)
+        layoutCache = LayoutCache(size: size, signature: signature, layout: layout)
         
         return layout
+    }
+    
+    /// 布局依赖图片/标题/字体/内边距/状态等输入，缓存必须包含这些信息
+    private func layoutSignature(for size: CGSize) -> Int {
+        var hasher = Hasher()
+        hasher.combine(size.width)
+        hasher.combine(size.height)
+        hasher.combine(spacingBetweenImageAndTitle)
+        for insets in [contentEdgeInsets, imageEdgeInsets, titleEdgeInsets] {
+            hasher.combine(insets.top)
+            hasher.combine(insets.left)
+            hasher.combine(insets.bottom)
+            hasher.combine(insets.right)
+        }
+        hasher.combine(currentImage?.hashValue ?? 0)
+        hasher.combine(currentTitle)
+        hasher.combine(currentAttributedTitle?.hashValue ?? 0)
+        hasher.combine(titleLabel?.font.fontName ?? "")
+        hasher.combine(titleLabel?.font.pointSize ?? 0)
+        hasher.combine(isHighlighted)
+        hasher.combine(isSelected)
+        hasher.combine(isEnabled)
+        switch imagePosition {
+        case .top: hasher.combine(0)
+        case .left: hasher.combine(1)
+        case .bottom: hasher.combine(2)
+        case .right: hasher.combine(3)
+        }
+        return hasher.finalize()
     }
     
     /// Calculates layout for vertical image positions (top/bottom)
@@ -770,6 +800,7 @@ private extension JKImageButton {
     /// Cache structure for layout calculations
     struct LayoutCache {
         let size: CGSize
+        let signature: Int
         let layout: Layout
     }
 }

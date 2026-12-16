@@ -13,7 +13,15 @@ public class JKPastedTextView: UITextView {
     public var isPasting = false
     
     public override func paste(_ sender: Any?) {
-        super.paste(sender)
         isPasting = true
+        super.paste(sender)
+        // 注意：不能在 super.paste 之后立即复位，iOS 16+ 粘贴可能是异步的，
+        // 需保留到 inputRestrictions 处理粘贴内容时再复位。
+    }
+    
+    /// 现代系统编辑菜单可能走 UIPasteConfigurationSupporting 入口
+    public override func paste(itemProviders: [NSItemProvider]) {
+        isPasting = true
+        super.paste(itemProviders: itemProviders)
     }
 }

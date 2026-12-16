@@ -39,8 +39,9 @@ public extension Dictionary {
     /// - Parameter json: JSON字符串
     /// - Returns: 字典
     static func jsonToDictionary(json: String) -> Dictionary<String, Any>? {
+        guard let jsonData = json.data(using: String.Encoding.utf8, allowLossyConversion: true) else { return nil }
         if let data = (try? JSONSerialization.jsonObject(
-            with: json.data(using: String.Encoding.utf8,allowLossyConversion: true)!,
+            with: jsonData,
             options: JSONSerialization.ReadingOptions.mutableContainers)) as? Dictionary<String, Any> {
             return data
         } else {
@@ -168,4 +169,3 @@ public extension JKPOP where Base == Dictionary<String, Any> {
         return dictionary
     }
 }
-

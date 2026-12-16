@@ -96,22 +96,17 @@ public extension UIColor {
     /// - Parameter hexString: 十六进制颜色的字符串，如：#3CB371 或者 ##3CB371 -> 60,179,113
     /// - Returns: 返回 RGB
     static func hexStringToColorRGB(hexString: String) -> (r: CGFloat?, g: CGFloat?, b: CGFloat?) {
-        // 1、判断字符串的长度是否符合
-        guard hexString.count >= 6 else {
-            return (nil, nil, nil)
-        }
-        // 2、将字符串转成大写
+        // 1、将字符串转成大写
         var tempHex = hexString.uppercased()
-        // 检查字符串是否拥有特定前缀
-        // hasPrefix(prefix: String)
-        // 检查字符串是否拥有特定后缀。
-        // hasSuffix(suffix: String)
-        // 3、判断开头： 0x/#/##
-        if tempHex.hasPrefix("0x") || tempHex.hasPrefix("0X") || tempHex.hasPrefix("##") {
-            tempHex = String(tempHex[tempHex.index(tempHex.startIndex, offsetBy: 2)..<tempHex.endIndex])
+        // 2、先剥离前缀，再做长度校验，避免 "#3CB37"/"##3CB3" 这类串越界
+        if tempHex.hasPrefix("0X") || tempHex.hasPrefix("##") {
+            tempHex = String(tempHex.dropFirst(2))
+        } else if tempHex.hasPrefix("#") {
+            tempHex = String(tempHex.dropFirst(1))
         }
-        if tempHex.hasPrefix("#") {
-            tempHex = String(tempHex[tempHex.index(tempHex.startIndex, offsetBy: 1)..<tempHex.endIndex])
+        // 3、判断剥离前缀后的长度是否符合（至少 6 位 RGB）
+        guard tempHex.count >= 6 else {
+            return (nil, nil, nil)
         }
         // 4、分别取出 RGB
         // FF --> 255
@@ -122,10 +117,9 @@ public extension UIColor {
         range.location = 4
         let bHex = (tempHex as NSString).substring(with: range)
         // 5、将十六进制转成 255 的数字
-        var r: UInt32 = 0, g: UInt32 = 0, b: UInt32 = 0
-        Scanner(string: rHex).scanHexInt32(&r)
-        Scanner(string: gHex).scanHexInt32(&g)
-        Scanner(string: bHex).scanHexInt32(&b)
+        let r = UInt32(rHex, radix: 16) ?? 0
+        let g = UInt32(gHex, radix: 16) ?? 0
+        let b = UInt32(bHex, radix: 16) ?? 0
         return (r: CGFloat(r), g: CGFloat(g), b: CGFloat(b))
     }
     
@@ -239,8 +233,8 @@ public extension UIColor {
     /// - Returns: 返回渐变的 RGB
     static func getRGBDelta(_ firstColor: UIColor, _ secondColor: UIColor) -> (CGFloat, CGFloat, CGFloat) {
         
-        let firstRGB = firstColor.getRGB()
-        let secondRGB = secondColor.getRGB()
+        let firstRGB = firstColor.getRGB() ?? (0, 0, 0)
+        let secondRGB = secondColor.getRGB() ?? (0, 0, 0)
         
         return (firstRGB.0 - secondRGB.0, firstRGB.1 - secondRGB.1, firstRGB.2 - secondRGB.2)
     }
@@ -274,13 +268,23 @@ public extension UIColor {
 fileprivate extension UIColor {
     
     // MARK: 根据 UIColor 获取对应的 RGB(UIColor需要是 RGB创建的)
-    /// 根据 UIColor 获取对应的 RGB(UIColor需要是 RGB创建的)
-    /// - Returns: 返回对应额 RGB
-    func getRGB() -> (CGFloat, CGFloat, CGFloat) {
+    /// 根据 UIColor 获取对应的 RGB(UIColor需要是 RGB/灰度 创建的)
+    /// - Returns: 返回对应的 RGB，无法解析时返回 nil
+    func getRGB() -> (CGFloat, CGFloat, CGFloat)? {
         guard let cpms = cgColor.components else {
-            fatalError("保证普通颜色是RGB方式传入")
+            return nil
         }
-        return (cpms[0] * 255, cpms[1] * 255, cpms[2] * 255)
+        switch cpms.count {
+        case 2:
+            // 灰度颜色：white + alpha
+            let white = cpms[0] * 255
+            return (white, white, white)
+        case 3...:
+            return (cpms[0] * 255, cpms[1] * 255, cpms[2] * 255)
+        default:
+            // 如 pattern 等无法直接取 RGB 的颜色
+            return nil
+        }
     }
 }
 

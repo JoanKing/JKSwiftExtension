@@ -160,7 +160,9 @@ extension JKUnitConverter {
     ///   - roundingMode: RoundingMode模式，默认的四舍五入
     /// - Returns: 华氏度(℉)
     public static func temperatureCToF(temperatureC: String, isNeedUint: Bool = false, scale: Int16 = 1, roundingMode: NSDecimalNumber.RoundingMode = .plain) -> String  {
-        let value = NSDecimalNumberHandler.jk.decimalNumberHandlerValue(type: .multiplying, value1: temperatureC, value2: 33.8, roundingMode: roundingMode, scale: scale, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
+        // ℃ -> ℉：C × 1.8 + 32
+        let multiplied = NSDecimalNumber(string: temperatureC).multiplying(by: NSDecimalNumber(string: "1.8"))
+        let value = NSDecimalNumberHandler.jk.decimalNumberHandlerValue(type: .add, value1: multiplied, value2: 32, roundingMode: roundingMode, scale: scale, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
         return isNeedUint ? "\(value)℉" : "\(value)"
     }
     
@@ -173,7 +175,9 @@ extension JKUnitConverter {
     ///   - roundingMode: RoundingMode模式，默认的四舍五入
     /// - Returns: 摄氏度(℃)
     public static func temperatureFToC(temperatureF: String, isNeedUint: Bool = false, scale: Int16 = 1, roundingMode: NSDecimalNumber.RoundingMode = .plain) -> String  {
-        let value = NSDecimalNumberHandler.jk.decimalNumberHandlerValue(type: .multiplying, value1: temperatureF, value2: -17.2222222, roundingMode: roundingMode, scale: scale, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
+        // ℉ -> ℃：(F - 32) ÷ 1.8
+        let subtracted = NSDecimalNumber(string: temperatureF).subtracting(NSDecimalNumber(string: "32"))
+        let value = NSDecimalNumberHandler.jk.decimalNumberHandlerValue(type: .dividing, value1: subtracted, value2: 1.8, roundingMode: roundingMode, scale: scale, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
         return isNeedUint ? "\(value)℃" : "\(value)"
     }
     

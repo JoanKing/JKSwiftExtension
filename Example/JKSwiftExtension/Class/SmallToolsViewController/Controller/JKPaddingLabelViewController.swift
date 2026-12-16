@@ -28,8 +28,8 @@ extension JKPaddingLabelViewController {
         label.backgroundColor = UIColor.randomColor
         label.text = "我是有内边距的"
         label.paddingTop = 5
-        label.paddingLeft = 5
-        label.paddingBottom = 5
+        label.paddingLeft = 25
+        label.paddingBottom = 25
         label.paddingRight = 5
         self.view.addSubview(label)
         

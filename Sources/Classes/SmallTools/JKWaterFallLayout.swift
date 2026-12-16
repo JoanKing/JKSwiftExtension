@@ -46,9 +46,15 @@ public extension JKWaterFallLayout {
          */
         // cell -> UICollectionViewLayoutAttributes
         // 1.获取cell个数
-        let itemCount = collectionView!.numberOfItems(inSection: 0)
+        guard let collectionView = collectionView, cols > 0 else { return }
+        let itemCount = collectionView.numberOfItems(inSection: 0)
+        // 数据变少时 preCount..<itemCount 会因 lowerBound > upperBound 崩溃，同时需要清掉旧 attributes
+        if itemCount < preCount {
+            restData()
+        }
+        guard itemCount > 0 else { return }
         // 2.给每一个cell创建一个UICollectionViewLayoutAttributes
-        let cellW: CGFloat = (collectionView!.bounds.width - sectionInset.left - sectionInset.right - CGFloat(cols - 1) * minimumInteritemSpacing) / CGFloat(cols)
+        let cellW: CGFloat = (collectionView.bounds.width - sectionInset.left - sectionInset.right - CGFloat(cols - 1) * minimumInteritemSpacing) / CGFloat(cols)
         for i in preCount..<itemCount {
             // 1.根据i创建IndexPath
             let indexPath = IndexPath(item: i, section: 0)
@@ -59,8 +65,8 @@ public extension JKWaterFallLayout {
                 fatalError("请实现对应的数据源的方法，并且返回cell的高度")
             }
             // 3.设置attr的frame
-            let minH = totalHeights.min()!
-            let minIndex = totalHeights.firstIndex(of: minH)!
+            let minH = totalHeights.min() ?? sectionInset.top
+            let minIndex = totalHeights.firstIndex(of: minH) ?? 0
             
             let cellX: CGFloat = sectionInset.left + (minimumInteritemSpacing + cellW) * CGFloat(minIndex)
             let cellY: CGFloat = minH
@@ -86,6 +92,6 @@ public extension JKWaterFallLayout {
 // MARK: - 设置 contentSize
 public extension JKWaterFallLayout {
     override var collectionViewContentSize: CGSize {
-        return CGSize(width: 0, height: totalHeights.max()! + sectionInset.bottom - minimumLineSpacing)
+        return CGSize(width: 0, height: (totalHeights.max() ?? sectionInset.top) + sectionInset.bottom - minimumLineSpacing)
     }
 }

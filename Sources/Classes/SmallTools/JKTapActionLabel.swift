@@ -18,20 +18,21 @@ public class JKTapActionLabel: UIView {
     @objc var reactFunctionArray: Array<Any>! = Array()
     
     public override func draw(_ rect: CGRect) {
-        let context = UIGraphicsGetCurrentContext()
-        context!.textMatrix = CGAffineTransform.identity
-        context!.translateBy(x: 0, y: rect.size.height)
-        context!.scaleBy(x: 1, y: -1)
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.textMatrix = CGAffineTransform.identity
+        context.translateBy(x: 0, y: rect.size.height)
+        context.scaleBy(x: 1, y: -1)
         let path = CGMutablePath()
         path.addRect(rect)
         let frameSetter = CTFramesetterCreateWithAttributedString(attString)
         let frame = CTFramesetterCreateFrame(frameSetter, CFRangeMake(0, attString.length), path, nil)
         rectFrame = frame
-        CTFrameDraw(frame, context!)
+        CTFrameDraw(frame, context)
     }
     
     @objc public func setText(_ textString: NSMutableAttributedString) {
         attString = textString
+        setNeedsDisplay()
     }
     
     @objc public func tap(string: String, with Action: @escaping ()->()) {
@@ -40,42 +41,41 @@ public class JKTapActionLabel: UIView {
     }
     
     @objc public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let touch = (touches as NSSet).anyObject()
-        var location = (touch as! UITouch).location(in: self)
-        let lines = CTFrameGetLines(rectFrame!)
+        // 未绘制、没有文本行或索引字符串非法时不能强解包
+        guard let touch = touches.first, let frame = rectFrame else { return }
+        var location = touch.location(in: self)
+        let lines = CTFrameGetLines(frame)
         let lineCounts = CFArrayGetCount(lines)
+        guard lineCounts > 0 else { return }
         var lineOrigins = [CGPoint](repeating: CGPoint.zero, count: lineCounts)
-        CTFrameGetLineOrigins(rectFrame!, CFRangeMake(0, 0), &lineOrigins)
+        CTFrameGetLineOrigins(frame, CFRangeMake(0, 0), &lineOrigins)
+        let path = CTFrameGetPath(frame)
+        let rect = path.boundingBox
         var line: CTLine?
         var lineOrigin = CGPoint.zero
-        for j in 0...(lineCounts - 1) {
+        for j in 0..<lineCounts {
             let origin = lineOrigins[j]
-            let path = CTFrameGetPath(rectFrame!)
-            let rect = path.boundingBox
             let y = rect.origin.y + rect.size.height - origin.y
-            if ((location.y <= y) && (location.x >= (origin.x))) {
+            if (location.y <= y) && (location.x >= origin.x) {
                 line = unsafeBitCast( CFArrayGetValueAtIndex(lines, j) , to: CTLine.self)
                 lineOrigin = origin
                 break
             }
         }
-        guard line != nil else {
-            return
-        }
+        guard let tappedLine = line else { return }
         location.x = location.x - lineOrigin.x
-        let index = CTLineGetStringIndexForPosition(line!, location)
-        if let start = startIndex,let end = endIndex {
-            if (CFIndex(start as String)! <= index && CFIndex(end as String)! >= index) {
+        let index = CTLineGetStringIndexForPosition(tappedLine, location)
+        if let start = startIndex, let end = endIndex,
+           let startIndexValue = Int(start), let endIndexValue = Int(end),
+           startIndexValue <= index, index <= endIndexValue {
                 reactfunc()
-            }
         }
-        for tapString: NSString in tapStringArray {
+        for (i, tapString) in (tapStringArray ?? []).enumerated() {
+            guard let functions = reactFunctionArray, i < functions.count else { break }
             let range = (attString.string as NSString).range(of: tapString as String)
-            if range.length > 0 {
-                if index >= CFIndex(range.location) && index <= CFIndex(range.location + range.length) {
-                    let stringIndex = tapStringArray.firstIndex(of: tapString)
-                    let reactfunc:()->() = (reactFunctionArray as NSArray).object(at: stringIndex!) as! () -> ()
-                    reactfunc()
+            if range.length > 0, index >= CFIndex(range.location), index <= CFIndex(range.location + range.length) {
+                if let action = functions[i] as? () -> Void {
+                    action()
                 }
             }
         }

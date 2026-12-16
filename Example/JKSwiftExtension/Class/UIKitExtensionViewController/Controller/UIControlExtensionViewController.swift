@@ -18,7 +18,7 @@ class UIControlExtensionViewController: BaseViewController {
     }
     
     @objc func click(sender: UIButton) {
-        JKPrint("点击测试")
+       
     }
 }
 

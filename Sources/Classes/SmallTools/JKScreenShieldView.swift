@@ -39,7 +39,9 @@ public class JKScreenShieldView: UIView {
     
     /// 在指定视图下方插入子视图
     override public func insertSubview(_ view: UIView, belowSubview siblingSubview: UIView) {
-        guard let safe = safetyZone, view != safetyZone else {
+        // sibling 必须确实是 safetyZone 的直接子视图，否则转发过去会触发 “not a subview” 崩溃
+        guard let safe = safetyZone, view != safetyZone,
+              siblingSubview !== safetyZone, siblingSubview.superview === safe else {
             super.insertSubview(view, belowSubview: siblingSubview)
             return
         }
@@ -48,7 +50,8 @@ public class JKScreenShieldView: UIView {
     
     /// 在指定视图上方插入子视图
     override public func insertSubview(_ view: UIView, aboveSubview siblingSubview: UIView) {
-        guard let safe = safetyZone, view != safetyZone else {
+        guard let safe = safetyZone, view != safetyZone,
+              siblingSubview !== safetyZone, siblingSubview.superview === safe else {
             super.insertSubview(view, aboveSubview: siblingSubview)
             return
         }
@@ -57,7 +60,9 @@ public class JKScreenShieldView: UIView {
     
     /// 在指定索引处插入子视图
     override public func insertSubview(_ view: UIView, at index: Int) {
-        guard let safe = safetyZone, view != safetyZone else {
+        // self 的索引体系比 safetyZone 多一个 safetyZone 自身，索引越界时回退到父类
+        guard let safe = safetyZone, view != safetyZone,
+              index >= 0, index <= safe.subviews.count else {
             super.insertSubview(view, at: index)
             return
         }
@@ -66,7 +71,9 @@ public class JKScreenShieldView: UIView {
     
     /// 交换两个子视图的位置
     override public func exchangeSubview(at index1: Int, withSubviewAt index2: Int) {
-        guard let safe = safetyZone else {
+        guard let safe = safetyZone,
+              index1 >= 0, index1 < safe.subviews.count,
+              index2 >= 0, index2 < safe.subviews.count else {
             super.exchangeSubview(at: index1, withSubviewAt: index2)
             return
         }
@@ -75,7 +82,7 @@ public class JKScreenShieldView: UIView {
     
     /// 将某个子视图移至最前面
     override public func bringSubviewToFront(_ view: UIView) {
-        guard let safe = safetyZone, view != safetyZone else {
+        guard let safe = safetyZone, view != safetyZone, view.superview === safe else {
             super.bringSubviewToFront(view)
             return
         }
@@ -84,7 +91,7 @@ public class JKScreenShieldView: UIView {
     
     /// 将某个子视图移至最后面
     override public func sendSubviewToBack(_ view: UIView) {
-        guard let safe = safetyZone, view != safetyZone else {
+        guard let safe = safetyZone, view != safetyZone, view.superview === safe else {
             super.sendSubviewToBack(view)
             return
         }

@@ -12,8 +12,12 @@ public extension UICollectionView {
     // MARK: 1.1、移动 item
     /// 允许手势移动Item，默认不允许
     func allowsMoveItem() {
+        let gestureName = "JKSwiftExtension.collectionView.move"
+        // 避免重复调用时叠加多个长按手势
+        if gestureRecognizers?.contains(where: { $0.name == gestureName }) == true { return }
         // 长点击事件，做移动cell操作
         let longPressGesture = UILongPressGestureRecognizer(target: self, action: #selector(handleLongGestureMove))
+        longPressGesture.name = gestureName
         self.addGestureRecognizer(longPressGesture)
     }
 }
@@ -24,14 +28,16 @@ extension UICollectionView {
         switch(gesture.state) {
         // 开始移动
         case UIGestureRecognizer.State.began:
-            let point = gesture.location(in: gesture.view!)
+            guard let gestureView = gesture.view else { return }
+            let point = gesture.location(in: gestureView)
             if let selectedIndexPath = self.indexPathForItem(at: point) {
                 // 开始移动
                 self.beginInteractiveMovementForItem(at: selectedIndexPath)
             }
         case UIGestureRecognizer.State.changed:
             // 移动中
-            let point = gesture.location(in: gesture.view!)
+            guard let gestureView = gesture.view else { return }
+            let point = gesture.location(in: gestureView)
             self.updateInteractiveMovementTargetPosition(point)
         case UIGestureRecognizer.State.ended:
             // 结束移动
@@ -50,15 +56,15 @@ public extension JKPOP where Base: UICollectionView {
     /// 是否滚动到顶部
     /// - Parameter animated: 是否要动画
     func scrollToTop(animated: Bool) {
-        base.setContentOffset(CGPoint(x: 0, y: 0), animated: animated)
+        base.setContentOffset(CGPoint(x: 0, y: -base.adjustedContentInset.top), animated: animated)
     }
     
     // MARK: 2.2、是否滚动到底部
     /// 是否滚动到底部
     /// - Parameter animated: 是否要动画
     func scrollToBottom(animated: Bool) {
-        let y = base.contentSize.height - base.frame.size.height
-        if y < 0 { return }
+        let minY = -base.adjustedContentInset.top
+        let y = max(minY, base.contentSize.height - base.bounds.size.height + base.adjustedContentInset.bottom)
         base.setContentOffset(CGPoint(x: 0, y: y), animated: animated)
     }
     
@@ -80,7 +86,7 @@ public extension JKPOP where Base: UICollectionView {
     /// 注册Xib自定义cell
     /// - Parameter nib: nib description
     func register(nib: UINib) {
-        base.register(nib, forCellWithReuseIdentifier: nib.className)
+        base.register(nib, forCellWithReuseIdentifier: nib.jk_reuseIdentifier)
     }
     
     // MARK: 2.6、创建UICollectionViewCell(注册后使用该方法)

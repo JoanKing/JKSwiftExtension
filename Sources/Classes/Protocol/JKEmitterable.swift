@@ -133,12 +133,13 @@ public extension JKEmitterable where Self : UIViewController {
         // 1、发射器的设置
         // 1.1、创建发射器
         let emitter = CAEmitterLayer()
-        emitter.backgroundColor = UIColor.brown.cgColor
+        emitter.backgroundColor = UIColor.clear.cgColor
         // 1.2、设置发射器位置
         emitter.emitterPosition = style.emitterPosition
         // 1.3、是否开启三维效果
         emitter.preservesDepth = style.preservesDepth
         // 1.4、发射器的形状
+        emitter.emitterShape = style.emitterShape
         // 2、创建例子，并且设置例子相关的属性
         let cells = createEmitterCell(emitterImageNames: emitterImageNames, style: style)
         // 3、将粒子设置到发射器中
@@ -149,9 +150,10 @@ public extension JKEmitterable where Self : UIViewController {
         JKAsyncs.asyncDelayMain(0.1) {
             guard style.cellFireOnce else { return }
             emitter.birthRate = 0
-            JKAsyncs.asyncDelayMain(1) {[weak self] in
-                guard let weakSelf = self else { return }
-                weakSelf.stopEmitter()
+            // 等已发射粒子存活结束后只移除本次创建的发射层，避免误删其它粒子的发射层
+            let maxLifetime = max(0, Double(style.cellEmitterLifetime) + Double(abs(style.cellLifetimeRange)))
+            JKAsyncs.asyncDelayMain(0.1 + maxLifetime) {
+                emitter.removeFromSuperlayer()
             }
         }
         return emitter

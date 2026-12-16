@@ -122,9 +122,9 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
             return false
         }
         let other: NSString = "➋➌➍➎➏➐➑➒"
-        let len = string.count
-        for _ in 0..<len {
-            if !(other.range(of: string).location != NSNotFound) {
+        // 逐个字符判断，且必须针对整个字符串，原实现拿整串去匹配单个集合字符
+        for character in string {
+            if other.range(of: String(character)).location == NSNotFound {
                 return false
             }
         }
@@ -154,7 +154,7 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// - Returns: 字符串的首字母
     func pinyinInitials(_ isUpper: Bool = true) -> String {
         let pinyin = toPinyin(false).components(separatedBy: " ")
-        let initials = pinyin.compactMap { String(format: "%c", $0.cString(using:.utf8)![0]) }
+        let initials = pinyin.map { String($0.prefix(1)) }
         return isUpper ? initials.joined().uppercased() : initials.joined()
     }
     
@@ -198,7 +198,8 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
             return nil
         }
         // 匹配字符串，返回结果集
-        let res = dataDetector.matches(in: string, options: NSRegularExpression.MatchingOptions(rawValue: 0), range: NSMakeRange(0, string.count))
+        // NSDataDetector 使用 UTF-16 范围，不能用字符个数
+        let res = dataDetector.matches(in: string, options: NSRegularExpression.MatchingOptions(rawValue: 0), range: NSMakeRange(0, string.utf16.count))
         // 取出结果
         for checkingRes in res {
             if let item = self.base as? NSString {
@@ -293,6 +294,8 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// - Returns: 格式化后的字符
     func splitByLength(length: Int, withSeparator separator: String) -> String {
         guard let content = baseString else { return "" }
+        // 步长必须为正，否则 while 循环永远不会推进
+        guard length > 0 else { return content }
         var result: [String] = []
         var startIndex = content.startIndex
         while startIndex < content.endIndex {
@@ -342,7 +345,7 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     @discardableResult
     func toClass() -> AnyClass? {
         // 1.动态获取命名空间
-        guard let string = baseString, let namespace = Bundle.main.infoDictionary!["CFBundleExecutable"] as? String else { return nil}
+        guard let string = baseString, let namespace = Bundle.main.infoDictionary?["CFBundleExecutable"] as? String else { return nil}
         // 2.将字符串转换为类
         // 2.1.默认情况下命名空间就是项目的名称，但是命名空间的名称是可以更改的
         guard let Class: AnyClass = NSClassFromString(namespace.jk.removeSomeStringUseSomeString(removeString: " ", replacingString: "_") + "." + string) else {
@@ -628,7 +631,7 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// 是否是 0-9 的数字，也不包含小数点
     /// - Returns: 结果
     func isValidNumber() -> Bool {
-        guard let baseString = base as? String else { return false }
+        guard let baseString = base as? String, !baseString.isEmpty else { return false }
         /// 0-9的数字，也不包含小数点
         let rst: String = baseString.trimmingCharacters(in: .decimalDigits)
         if rst.count > 0 {
@@ -699,9 +702,12 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     func pregReplace(pattern: String, with: String,
                      options: NSRegularExpression.Options = []) -> String {
         guard let baseString = base as? String else { return "" }
-        let regex = try! NSRegularExpression(pattern: pattern, options: options)
+        // 非法正则直接返回原串，不能使用 try! 崩溃
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else {
+            return baseString
+        }
         return regex.stringByReplacingMatches(in: baseString, options: [],
-                                              range: NSMakeRange(0, baseString.count),
+                                              range: NSMakeRange(0, baseString.utf16.count),
                                               withTemplate: with)
     }
     
@@ -761,7 +767,9 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// 字符串转 Int
     /// - Returns: Int
     func toInt() -> Int? {
-        guard let baseString = base as? String, let doubleValue = Double(baseString) else { return nil }
+        guard let baseString = base as? String, let doubleValue = Double(baseString), doubleValue.isFinite else { return nil }
+        // Double 超出 Int 范围时 Int(double) 会直接崩溃，必须先判断范围（Int.max 转 Double 即 2^63，需用 <）
+        guard doubleValue >= Double(Int.min), doubleValue < Double(Int.max) else { return nil }
         return Int(doubleValue)
     }
     
@@ -1284,7 +1292,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         let attrStr = NSMutableAttributedString(string: string)
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = lineSpacing
-        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, string.count))
+        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, attrStr.length))
         label.attributedText = attrStr
         return label.sizeThatFits(rect.size)
     }
@@ -1304,7 +1312,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         let attrStr = NSMutableAttributedString(string: string)
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = lineSpacing
-        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, string.count))
+        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, attrStr.length))
         label.attributedText = attrStr
         return label.sizeThatFits(rect.size).width
     }
@@ -1324,7 +1332,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         let attrStr = NSMutableAttributedString(string: string)
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = lineSpacing
-        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, string.count))
+        attrStr.addAttribute(NSAttributedString.Key.paragraphStyle, value: paragraphStyle, range: NSMakeRange(0, attrStr.length))
         label.attributedText = attrStr
         return label.sizeThatFits(rect.size).height
     }
@@ -1374,15 +1382,10 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// - Returns: 返回小数点后没有 0 的金额
     func cutLastZeroAfterDot() -> String {
         guard var rst = base as? String else { return "" }
-        var i = 1
         if rst.contains(".") {
-            while i < rst.count {
-                if rst.hasSuffix("0") {
-                    rst.removeLast()
-                    i = i + 1
-                } else {
-                    break
-                }
+            // 直接按后缀删除，避免计数与字符串长度同时变化导致只删掉一半的 0
+            while rst.hasSuffix("0") {
+                rst.removeLast()
             }
             if rst.hasSuffix(".") {
                 rst.removeLast()
@@ -1733,12 +1736,12 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
                 // 闰年
                 do {
                     // 检测出生日期的合法性
-                    regex = try NSRegularExpression(pattern: "^[1-9][0-9]{5}19[0-9]{2}((01|03|05|07|08|10|12)(0[1-9]|[1-2][0-9]|3[0-1])|(04|06|09|11)(0[1-9]|[1-2][0-9]|30)|02(0[1-9]|[1-2][0-9]))[0-9]{3}[0-9Xx]$", options: .caseInsensitive)
+                    regex = try NSRegularExpression(pattern: "^[1-9][0-9]{5}(19|20)[0-9]{2}((01|03|05|07|08|10|12)(0[1-9]|[1-2][0-9]|3[0-1])|(04|06|09|11)(0[1-9]|[1-2][0-9]|30)|02(0[1-9]|[1-2][0-9]))[0-9]{3}[0-9Xx]$", options: .caseInsensitive)
                 } catch {}
             } else {
                 do {
                     // 检测出生日期的合法性
-                    regex = try NSRegularExpression(pattern: "^[1-9][0-9]{5}19[0-9]{2}((01|03|05|07|08|10|12)(0[1-9]|[1-2][0-9]|3[0-1])|(04|06|09|11)(0[1-9]|[1-2][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))[0-9]{3}[0-9Xx]$", options: .caseInsensitive)
+                    regex = try NSRegularExpression(pattern: "^[1-9][0-9]{5}(19|20)[0-9]{2}((01|03|05|07|08|10|12)(0[1-9]|[1-2][0-9]|3[0-1])|(04|06|09|11)(0[1-9]|[1-2][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))[0-9]{3}[0-9Xx]$", options: .caseInsensitive)
                 } catch {}
             }
             numberOfMatch = regex.numberOfMatches(in: str, options: NSRegularExpression.MatchingOptions.reportProgress, range: NSMakeRange(0, len))
@@ -1775,17 +1778,13 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
     public func validIndex(original: Int) -> String.Index {
         // 安全地将 base 转换为 String 类型
         guard let baseString = base as? String else {
-            // 这里可以根据具体需求进行错误处理，比如返回一个默认值
-            return String.Index(utf16Offset: 0, in: "")
+            return "".startIndex
         }
-        switch original {
-        case ...baseString.startIndex.utf16Offset(in: baseString):
-            return baseString.startIndex
-        case baseString.endIndex.utf16Offset(in: baseString)...:
-            return baseString.endIndex
-        default:
-            return baseString.index(baseString.startIndex, offsetBy: original > baseString.count ? baseString.count : original)
-        }
+        // offsetBy 基于 Character 计数，这里必须与 Character 语义保持一致，
+        // 不能和 utf16Offset 混用，否则包含 emoji 时会定位错误甚至越界
+        if original <= 0 { return baseString.startIndex }
+        if original >= baseString.count { return baseString.endIndex }
+        return baseString.index(baseString.startIndex, offsetBy: original)
     }
     
     // MARK: 10.13、隐藏手机号中间的几位
@@ -1845,7 +1844,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         let emailArray = baseString.jk.separatedByString(with: "@")
         if emailArray.count == 2 {
             let fistContent = emailArray[0]
-            let encryptionContent = fistContent.jk.hidePhone(combine: "*", digitsBefore: 1, digitsAfter: 1)
+            let encryptionContent = fistContent.jk.hidePhone(combine: combine, digitsBefore: digitsBefore, digitsAfter: digitsAfter)
             return encryptionContent + "@" +  emailArray[1]
         }
         return baseString
@@ -1877,7 +1876,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
     /// 是否为0-9之间的数字(字符串的组成是：0-9之间的数字)
     /// - Returns: 返回结果
     public func isValidNumberValue() -> Bool {
-        guard let baseString = base as? String else {
+        guard let baseString = base as? String, !baseString.isEmpty else {
             return false
         }
         let notDigits = NSCharacterSet.decimalDigits.inverted
@@ -1891,7 +1890,8 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         guard let baseString = base as? String, baseString.count > 0 else {
             return false
         }
-        let rgex = "^[\\d.]*$"
+        // 至少一个数字且最多一个小数点，拒绝 "." 与 "1.2.3"
+        let rgex = "^(\\d+(\\.\\d*)?|\\.\\d+)$"
         return predicateValue(rgex: rgex)
     }
     
@@ -1948,17 +1948,18 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
             return NSMutableAttributedString(string: "")
         }
         let attributedString = NSMutableAttributedString(string: totalString)
-        attributedString.addAttributes([.foregroundColor: normalColor, .font: font], range: NSRange(location: 0, length: totalString.count))
+        attributedString.addAttributes([.foregroundColor: normalColor, .font: font], range: NSRange(location: 0, length: attributedString.length))
         if isSplit {
             for i in 0..<keyword.count {
                 let singleString = keyword.jk.sub(start: i, length: 1)
-                let ranges = JKRegexHelper.matchRange(totalString, pattern: singleString)
+                // 关键字按字面量匹配，必须转义正则元字符
+                let ranges = JKRegexHelper.matchRange(totalString, pattern: NSRegularExpression.escapedPattern(for: singleString))
                 for range in ranges {
                     attributedString.addAttributes([.foregroundColor: keywordCololor, .font: font], range: range)
                 }
             }
         } else {
-            let ranges = JKRegexHelper.matchRange(totalString, pattern: keyword)
+            let ranges = JKRegexHelper.matchRange(totalString, pattern: NSRegularExpression.escapedPattern(for: keyword))
             for range in ranges {
                 attributedString.addAttributes([.foregroundColor: keywordCololor, .font: font], range: range)
             }
@@ -2001,14 +2002,14 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         
         // 设置正则表达式的选项
         var options: NSRegularExpression.Options = []
-        if isCaseSensitive {
+        if !isCaseSensitive {
             options.insert(.caseInsensitive)
         }
         
         // 4、特殊关键词高亮匹配
         if specialKeywords.count > 0 {
             // 将关键词数组转换为不区分大小写的正则表达式
-            let escapedKeywords = isCaseSensitive ? specialKeywords.map { NSRegularExpression.escapedPattern(for: $0) } : specialKeywords
+            let escapedKeywords = specialKeywords.map { NSRegularExpression.escapedPattern(for: $0) }
             // 正常关键词高亮匹配
             let pattern = matchesWholeWordsPattern + "(\(escapedKeywords.joined(separator: "|")))" + matchesWholeWordsPattern
             do {
@@ -2028,7 +2029,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         if resultArray.count > 0 {
             do {
                 // 将关键词数组转换为不区分大小写的正则表达式
-                let escapedKeywords = isCaseSensitive ?  resultArray.map { NSRegularExpression.escapedPattern(for: $0) } : resultArray
+                let escapedKeywords = resultArray.map { NSRegularExpression.escapedPattern(for: $0) }
                 let pattern = matchesWholeWordsPattern + "(\(escapedKeywords.joined(separator: "|")))" + matchesWholeWordsPattern
                 let regex = try NSRegularExpression(pattern: pattern, options: options)
                 let matches = regex.matches(in: text, range: allRange)
@@ -2111,14 +2112,19 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
         guard let baseString = base as? String else {
             return ""
         }
-        var len = length
-        if len == -1 || (start + length) > baseString.count {
-            len = baseString.count - start
+        // start 越界时直接返回空串，避免 index(_:offsetBy:) 崩溃
+        guard start >= 0, start <= baseString.count else {
+            return ""
         }
-        let st = baseString.index(baseString.startIndex, offsetBy: start)
-        let en = baseString.index(st, offsetBy: len)
-        let range = st ..< en
-        return String(baseString[range]) // .substring(with:range)
+        let begin = baseString.index(baseString.startIndex, offsetBy: start)
+        if length < 0 {
+            return String(baseString[begin...])
+        }
+        // 剩余可截取长度，保证不会越过 endIndex
+        let remaining = baseString.count - start
+        let safeLength = min(length, remaining)
+        let end = baseString.index(begin, offsetBy: safeLength)
+        return String(baseString[begin..<end])
     }
     
     // MARK: 11.4、切割字符串(区间范围 前闭后开)
@@ -2262,7 +2268,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
             return []
         }
         var subStrings: [String] = []
-        guard baseString.count > length else {
+        guard length > 0, baseString.count >= length else {
             return subStrings
         }
         // 当前截取的位置
@@ -2274,7 +2280,7 @@ extension JKPOP where Base: ExpressibleByStringLiteral {
                 let value = baseString.jk.sub(start: currentLength, length: length)
                 subStrings.append(value)
             }
-            currentLength = currentLength + 2
+            currentLength = currentLength + length
         }
         return subStrings
     }
@@ -2550,7 +2556,7 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
         var hexString = ""
         
         for i in 0..<dataLength {
-            hexString += String(format: "%02lx", dataBuffer[i])
+            hexString += String(format: "%02x", Int(dataBuffer[i]))
         }
         
         return hexString
@@ -2563,21 +2569,24 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
         guard var hex = base as? String else {
             return nil
         }
-        var string = ""
+        var bytes = [UInt8]()
         
-        while !hex.isEmpty {
+        // 必须保证每次至少还有 2 个字符，否则 offsetBy: 2 会越界崩溃
+        while hex.count >= 2 {
             let startIndex = hex.startIndex
             let endIndex = hex.index(startIndex, offsetBy: 2)
             
             if let byte = UInt8(hex[startIndex..<endIndex], radix: 16) {
-                string.append(Character(UnicodeScalar(byte)))
+                bytes.append(byte)
             } else {
                 return nil
             }
             hex = String(hex[endIndex...])
         }
-        
-        return string
+        // 长度为奇数，存在无法配对的字符，视为非法十六进制串
+        guard hex.isEmpty else { return nil }
+        // 按 UTF-8 解码，保证与 hexString() 对中文/emoji 的编码可逆
+        return String(bytes: bytes, encoding: .utf8)
     }
     
     // MARK: 13.15、十六进制字符串转Float
@@ -2815,8 +2824,33 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
 
 // MARK: - 十六、AES, AES128, DES, DES3, CAST, RC2, RC4, Blowfish 多种加密
 /**
- iOS中填充规则PKCS7,加解密模式ECB(无补码,CCCrypt函数中对应的nil),字符集UTF8,输出base64(可以自己改hex)
+ 兼容旧版的默认配置：PKCS7 填充 + ECB 模式 + UTF-8 字符集 + Base64 输出（每 64 个字符换行）。
+ 加密模式、填充方式、字符集、输出格式均可通过 scaCrypt 的参数自定义。
  */
+// MARK: 加密模式
+public enum JKCryptMode {
+    /// ECB 模式（不需要 IV）
+    case ecb
+    /// CBC 模式（使用 IV，长度不足补 0，过长截断到分组长度）
+    case cbc
+}
+
+// MARK: 填充方式
+public enum JKCryptPadding {
+    /// 不填充，待处理数据长度必须是分组长度的整数倍
+    case none
+    /// PKCS#7 填充
+    case pkcs7
+}
+
+// MARK: 加密结果的表示/输入格式
+public enum JKCryptOutputType {
+    /// Base64
+    case base64
+    /// 十六进制字符串（小写）
+    case hex
+}
+
 // MARK: 加密模式
 public enum DDYSCAType {
     case AES, AES128, DES, DES3, CAST, RC2, RC4, Blowfish
@@ -2849,61 +2883,102 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     ///   - cryptType: 加密类型
     ///   - key: 加密的key
     ///   - encode: 编码还是解码
-    ///   - encryptIV: 偏移量
+    ///   - encryptIV: 偏移量；ECB 模式不使用，CBC 模式使用
+    ///   - mode: 分组模式，默认 ECB（与旧版一致）
+    ///   - padding: 填充方式，默认 PKCS7（与旧版一致）
+    ///   - stringEncoding: 明文/key/IV 的字符集，默认 UTF-8（与旧版一致）
+    ///   - outputType: 加密结果格式/解密输入格式，默认 Base64（与旧版一致）
+    ///   - base64LineBreak: Base64 是否每 64 字符换行，默认 true（与旧版一致）
     /// - Returns: 编码或者解码后的字符串
-    func scaCrypt(cryptType: DDYSCAType, key: String?, encode: Bool, encryptIV: String = "1") -> String? {
+    func scaCrypt(cryptType: DDYSCAType,
+                  key: String?,
+                  encode: Bool,
+                  encryptIV: String = "1",
+                  mode: JKCryptMode = .ecb,
+                  padding: JKCryptPadding = .pkcs7,
+                  stringEncoding: String.Encoding = .utf8,
+                  outputType: JKCryptOutputType = .base64,
+                  base64LineBreak: Bool = true) -> String? {
         guard let baseString = base as? String else {
             return nil
         }
-        guard let strData = (encode ? baseString.data(using: .utf8) : Data(base64Encoded: baseString)) as? NSData else { return nil }
-        
-        // 创建数据编码后的指针
-        let dataPointer = UnsafeRawPointer(strData.bytes)
-        // 获取转码后数据的长度
-        let dataLength = size_t(strData.count)
-        
-        // 2、后台对应的加密key
-        // 将加密或解密的密钥转化为Data数据
-        guard let keyData = key?.data(using: .utf8) else {
-            return nil
-        }
-        // 创建密钥的指针
-        let keyPointer = UnsafeRawPointer((keyData as NSData).bytes)
-        // 设置密钥的长度
-        let keyLength = cryptType.infoTuple.keyLength
-        /// 3、后台对应的加密 IV，这个是跟后台商量的iv偏移量
-        let encryptIV = "1"
-        guard let encryptIVData = encryptIV.data(using: .utf8) else { return nil }
-        let encryptIVDataBytes = UnsafeRawPointer((encryptIVData as NSData).bytes)
-        // 创建加密或解密后的数据对象
-        guard let cryptData = NSMutableData(length: Int(dataLength) + cryptType.infoTuple.digLength) else { return nil }
-        // 获取返回数据(cryptData)的指针
-        let cryptPointer = UnsafeMutableRawPointer(mutating: cryptData.mutableBytes)
-        // 获取接收数据的长度
-        let cryptDataLength = size_t(cryptData.length)
-        // 加密或则解密后的数据长度
-        var cryptBytesLength:size_t = 0
-        // 是解密或者加密操作(CCOperation 是32位的)
-        let operation = encode ? CCOperation(kCCEncrypt) : CCOperation(kCCDecrypt)
-        // 算法类型
-        let algoritm: CCAlgorithm = CCAlgorithm(cryptType.infoTuple.algorithm)
-        // 设置密码的填充规则（ PKCS7 & ECB 两种填充规则）
-        let options: CCOptions = UInt32(kCCOptionPKCS7Padding) | UInt32(kCCOptionECBMode)
-        // 执行算法处理
-        let cryptStatus = CCCrypt(operation, algoritm, options, keyPointer, keyLength, encryptIVDataBytes, dataPointer, dataLength, cryptPointer, cryptDataLength, &cryptBytesLength)
-        // 结果字符串初始化
-        var resultString: String?
-        // 通过返回状态判断加密或者解密是否成功
-        if CCStatus(cryptStatus) == CCStatus(kCCSuccess) {
-            cryptData.length = cryptBytesLength
-            if encode {
-                resultString = cryptData.base64EncodedString(options: .lineLength64Characters)
-            } else {
-                resultString = NSString(data:cryptData as Data ,encoding:String.Encoding.utf8.rawValue) as String?
+        // 1、待处理数据：明文按指定字符集编码，解密时按 outputType 解析 Base64/Hex
+        let inputData: Data?
+        if encode {
+            inputData = baseString.data(using: stringEncoding)
+        } else {
+            switch outputType {
+            case .base64:
+                inputData = Data(base64Encoded: baseString, options: .ignoreUnknownCharacters)
+            case .hex:
+                inputData = jkData(fromHexString: baseString)
             }
         }
-        return resultString
+        guard let data = inputData else { return nil }
+        
+        // 2、加密密钥
+        guard let keyData = key?.data(using: stringEncoding) else {
+            return nil
+        }
+        let keyLength = cryptType.infoTuple.keyLength
+        // 密钥不足 keyLength 时补 0，过长时截断：既避免 CCCrypt 越界读取，也保证 6 位短密钥可正常使用
+        let keyBytes: [UInt8] = Array(keyData.prefix(keyLength)) + [UInt8](repeating: 0, count: max(0, keyLength - keyData.count))
+        
+        // 3、IV：长度不足补 0、过长截断到分组长度，避免 CCCrypt 越界读取
+        let blockSize = cryptType.infoTuple.digLength
+        guard let ivData = encryptIV.data(using: stringEncoding) else { return nil }
+        let ivBytes: [UInt8] = Array(ivData.prefix(blockSize)) + [UInt8](repeating: 0, count: max(0, blockSize - ivData.count))
+        
+        // 4、算法与选项
+        let algoritm: CCAlgorithm = CCAlgorithm(cryptType.infoTuple.algorithm)
+        let operation = encode ? CCOperation(kCCEncrypt) : CCOperation(kCCDecrypt)
+        var options: CCOptions = 0
+        if mode == .ecb { options |= CCOptions(kCCOptionECBMode) }
+        if padding == .pkcs7 { options |= CCOptions(kCCOptionPKCS7Padding) }
+        
+        // 5、执行加密/解密（输出缓冲区预留一个分组的填充空间）
+        var outputData = Data(count: data.count + blockSize)
+        let outputCapacity = outputData.count
+        var cryptBytesLength = 0
+        let cryptStatus: CCCryptorStatus = keyBytes.withUnsafeBufferPointer { keyBuffer in
+            data.withUnsafeBytes { dataBuffer in
+                ivBytes.withUnsafeBufferPointer { ivBuffer in
+                    outputData.withUnsafeMutableBytes { outputBuffer in
+                        CCCrypt(operation, algoritm, options, keyBuffer.baseAddress, keyLength, ivBuffer.baseAddress, dataBuffer.baseAddress, data.count, outputBuffer.baseAddress, outputCapacity, &cryptBytesLength)
+                    }
+                }
+            }
+        }
+        guard CCStatus(cryptStatus) == CCStatus(kCCSuccess) else { return nil }
+        let resultData = outputData.prefix(cryptBytesLength)
+        if encode {
+            switch outputType {
+            case .base64:
+                return resultData.base64EncodedString(options: base64LineBreak ? .lineLength64Characters : [])
+            case .hex:
+                return resultData.map { String(format: "%02x", Int($0)) }.joined()
+            }
+        } else {
+            // 解密后按指定字符集还原字符串
+            return String(data: resultData, encoding: stringEncoding)
+        }
     }
+}
+
+/// 十六进制字符串转 Data（忽略首尾空白，每两个字符表示一个字节）
+private func jkData(fromHexString hex: String) -> Data? {
+    let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !cleaned.isEmpty, cleaned.count % 2 == 0 else { return nil }
+    var data = Data()
+    data.reserveCapacity(cleaned.count / 2)
+    var index = cleaned.startIndex
+    while index < cleaned.endIndex {
+        let nextIndex = cleaned.index(index, offsetBy: 2)
+        guard let byte = UInt8(cleaned[index..<nextIndex], radix: 16) else { return nil }
+        data.append(byte)
+        index = nextIndex
+    }
+    return data
 }
 
 // MARK: - 十七、SHA1, SHA224, SHA256, SHA384, SHA512
@@ -2987,8 +3062,16 @@ public extension JKPOP where Base == String {
                 result.append(scalar.escaped(asASCII: true))
             } else {
                 let codePoint = String(scalar.value, radix: 16, uppercase: false)
-                let paddedCodePoint = String(repeating: "0", count: 4 - codePoint.count) + codePoint
-                result.append("\\u\(paddedCodePoint)")
+                if scalar.value <= 0xFFFF {
+                    let paddedCodePoint = String(repeating: "0", count: max(0, 4 - codePoint.count)) + codePoint
+                    result.append("\\u\(paddedCodePoint)")
+                } else {
+                    // 非 BMP 字符（如 emoji）拆成 UTF-16 代理对，保证 \uXXXX 格式可被解码
+                    for unit in String(scalar).utf16 {
+                        let hex = String(unit, radix: 16, uppercase: false)
+                        result.append("\\u" + String(repeating: "0", count: max(0, 4 - hex.count)) + hex)
+                    }
+                }
             }
         }
         return result
@@ -3004,9 +3087,13 @@ public extension JKPOP where Base == String {
         guard let tempData = tempStr3.data(using: String.Encoding.utf8) else { return nil }
         var returnStr: String = ""
         do {
-            returnStr = try PropertyListSerialization.propertyList(from: tempData, options: [.mutableContainers], format: nil) as! String
+            let plist = try PropertyListSerialization.propertyList(from: tempData, options: [.mutableContainers], format: nil)
+            // 解析结果不一定是字符串，避免 as! 崩溃
+            guard let decoded = plist as? String else { return nil }
+            returnStr = decoded
         } catch {
             JKPrint(error)
+            return nil
         }
         return returnStr.replacingOccurrences(of: "\\r\\n", with: "\n")
     }

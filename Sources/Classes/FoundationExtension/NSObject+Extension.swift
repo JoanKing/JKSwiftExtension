@@ -24,6 +24,18 @@ public extension NSObject {
     }
 }
 
+// MARK: - UINib 复用标识
+extension UINib {
+    /// UINib 实例的 `className` 返回的是 `UINib`，不能直接作为复用标识；
+    /// 这里实例化 nib 取根视图的类名，与 `dequeueReusableCell(cellType:)` 使用的类名保持一致。
+    var jk_reuseIdentifier: String {
+        if let view = instantiate(withOwner: nil, options: nil).first(where: { $0 is UIView }) as? UIView {
+            return view.className
+        }
+        return className
+    }
+}
+
 #endif
 
 // MARK: - 二、一些常用的方法
@@ -108,8 +120,8 @@ public extension NSObject {
     static func hookMethod(of origSel: Selector, with replSel: Selector, isClassMethod: Bool) -> Bool {
         let clz: AnyClass = classForCoder()
         
-        guard let oriMethod = (isClassMethod ? class_getClassMethod(clz, origSel) : class_getClassMethod(clz, origSel)) as Method?,
-              let repMethod = (isClassMethod ? class_getClassMethod(clz, replSel) : class_getClassMethod(clz, replSel)) as Method?
+        guard let oriMethod = (isClassMethod ? class_getClassMethod(clz, origSel) : class_getInstanceMethod(clz, origSel)) as Method?,
+              let repMethod = (isClassMethod ? class_getClassMethod(clz, replSel) : class_getInstanceMethod(clz, replSel)) as Method?
         else {
             JKPrint("Swizzling Method(s) not found while swizzling class \(NSStringFromClass(classForCoder())).")
             return false
@@ -180,6 +192,4 @@ public extension NSObject {
         }
     }
 }
-
-
 

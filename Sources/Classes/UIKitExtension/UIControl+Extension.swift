@@ -7,6 +7,15 @@
 
 import UIKit
 
+extension UIControl {
+    /// 判断指定 target/action 是否已经注册到某个事件上。
+    /// 注意：不要用 removeTarget 做去重，部分系统版本上 removeTarget 会把同一 target 的全部 action 都移除。
+    func jk_hasAction(_ action: Selector, for event: UIControl.Event, target: AnyObject? = nil) -> Bool {
+        let target = target ?? self
+        return actions(forTarget: target, forControlEvent: event)?.contains(NSStringFromSelector(action)) ?? false
+    }
+}
+
 // MARK: - 一、基本的链式编程 扩展
 public extension UIControl {
     
@@ -103,13 +112,19 @@ public extension JKPOP where Base: UIControl {
     
     /// UIControl 添加回调方式
     func addActionHandler(_ action: @escaping ControlClosure, for controlEvents: UIControl.Event = .touchUpInside) {
-        self.base.addTarget(self, action: #selector(base.handleAction), for: controlEvents)
+        // target 必须是 base(控件本身)，不能传 JKPOP 结构体，否则事件触发会 unrecognized selector 崩溃
+        // 已经注册过就不再重复添加，只更新闭包，避免一次点击触发多次
+        if !self.base.jk_hasAction(#selector(base.handleAction), for: controlEvents) {
+            self.base.addTarget(self.base, action: #selector(base.handleAction), for: controlEvents)
+        }
         objc_setAssociatedObject(self.base, &AssociateKeys.closure, action, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
     
 }
 
 private var hitTimerKey: Void?
+/// 防连点期间覆盖在控件上方的透明遮罩
+private var hitShieldKey: Void?
 fileprivate extension UIControl  {
     
     private var hitTime: Double? {
@@ -119,14 +134,39 @@ fileprivate extension UIControl  {
     
     func preventDoubleHit(_ hitTime: Double) {
         self.hitTime = hitTime
-        addTarget(self, action: #selector(c_preventDoubleHit), for: .touchUpInside)
+        if !jk_hasAction(#selector(c_preventDoubleHit), for: .touchUpInside) {
+            addTarget(self, action: #selector(c_preventDoubleHit), for: .touchUpInside)
+        }
     }
     
     @objc func c_preventDoubleHit(_ base: UIControl)  {
+        // 已经处于防连点状态时不重复添加遮罩
+        let existingShield: UIView? = jk_getAssociatedObject(base, &hitShieldKey)
+        if existingShield != nil { return }
+        
+        let wasInteractionEnabled = base.isUserInteractionEnabled
         base.isUserInteractionEnabled = false
+        
+        // 遮罩必须放到父视图上，并且位于控件上方：
+        // 1. 避免触摸穿透到下层视图；
+        // 2. 放在控件内部的话，UIButton 自身的手势识别器仍可能收到触摸并触发 action。
+        var shield: UIView?
+        if let superview = base.superview {
+            let overlay = UIView(frame: base.convert(base.bounds, to: superview))
+            overlay.backgroundColor = .clear
+            overlay.isUserInteractionEnabled = true
+            superview.insertSubview(overlay, aboveSubview: base)
+            objc_setAssociatedObject(base, &hitShieldKey, overlay, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            shield = overlay
+        }
+        
         JKAsyncs.asyncDelay(hitTime ?? 1.0) {
-        } mainTask: {
-            base.isUserInteractionEnabled = true
+        } mainTask: { [weak base] in
+            shield?.removeFromSuperview()
+            if let base = base {
+                objc_setAssociatedObject(base, &hitShieldKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+                base.isUserInteractionEnabled = wasInteractionEnabled
+            }
         }
     }
     

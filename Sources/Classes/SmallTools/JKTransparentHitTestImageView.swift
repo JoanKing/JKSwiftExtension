@@ -21,12 +21,12 @@ final public class JKTransparentHitTestImageView: UIImageView {
     /// - 当像素点的 alpha > `alphaThreshold` 时，认为此点“可点击”；
     ///   否则视为透明区域，不响应点击。
     /// - 默认值为 `0.01`，即只要不完全透明基本都算“命中”。
-    var alphaThreshold: CGFloat = 0.01
+    public var alphaThreshold: CGFloat = 0.01
 
     /// 是否开启基于透明度的命中测试。
     /// - 为 `true` 时：会根据像素 alpha 判断点击是否命中。
     /// - 为 `false` 时：行为等同于普通 `UIImageView` 的命中测试。
-    var isTransparencyHitTestEnabled: Bool = true
+    public var isTransparencyHitTestEnabled: Bool = true
 
     // MARK: - 像素数据缓存
 

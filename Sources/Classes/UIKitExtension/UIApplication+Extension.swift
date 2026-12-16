@@ -99,10 +99,13 @@ public extension JKPOP where Base: UIApplication {
     // MARK: 1.5、app定位区域
     /// app定位区域
     static var localizations: String? {
-        guard let weakInfoDictionary = Bundle.jk.infoDictionary, let content = weakInfoDictionary[String(kCFBundleLocalizationsKey)] as? String else {
+        // CFBundleLocalizations 在 Info.plist 中是数组，原来按 String 取值永远为 nil
+        guard let weakInfoDictionary = Bundle.jk.infoDictionary,
+              let localizations = weakInfoDictionary[String(kCFBundleLocalizationsKey)] as? [String],
+              !localizations.isEmpty else {
             return nil
         }
-        return content
+        return localizations.joined(separator: ",")
     }
     
     // MARK: 1.6、检查用户是否打开系统推送权限
@@ -111,10 +114,10 @@ public extension JKPOP where Base: UIApplication {
     static func checkPushNotification(completion: @escaping (_ authorized: Bool) -> ()) {
         if #available(iOS 10.0, *) {
             UNUserNotificationCenter.current().getNotificationSettings { (settings) in
-                if (settings.authorizationStatus == .authorized){
-                    completion(true)
-                } else {
-                    completion(false)
+                let authorized = settings.authorizationStatus == .authorized
+                // 回调统一回到主线程，方便调用方更新 UI
+                DispatchQueue.main.async {
+                    completion(authorized)
                 }
             }
         } else {
@@ -129,7 +132,10 @@ public extension JKPOP where Base: UIApplication {
         if #available(iOS 10.0, *) {
             let options: UNAuthorizationOptions = [.alert, .badge, .sound]
             let center = UNUserNotificationCenter.current()
-            center.delegate = (delegate as! UNUserNotificationCenterDelegate)
+            // 类型不符时不再强转崩溃，直接忽略设置 delegate
+            if let delegate = delegate as? UNUserNotificationCenterDelegate {
+                center.delegate = delegate
+            }
             center.requestAuthorization(options: options){ (granted: Bool, error:Error?) in
                 if granted {
                     print("success")
@@ -159,7 +165,9 @@ public extension JKPOP where Base: UIApplication {
         if let date = trigger as? NSDate {
             var interval = date.timeIntervalSince1970 - NSDate().timeIntervalSince1970
             interval = interval < 0 ? 1 : interval
-            notiTrigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: repeats)
+            // 重复通知的间隔必须 >= 60 秒，否则 UNTimeIntervalNotificationTrigger 会抛异常
+            let triggerRepeats = repeats && interval >= 60
+            notiTrigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: triggerRepeats)
         } else if let components = trigger as? DateComponents {
             notiTrigger = UNCalendarNotificationTrigger(dateMatching: components as DateComponents, repeats: repeats)
         } else if let region = trigger as? CLCircularRegion {
@@ -169,10 +177,12 @@ public extension JKPOP where Base: UIApplication {
         let center = UNUserNotificationCenter.current()
         
         center.add(request) { (error) in
-            if error == nil {
-                return
+            if let error = error {
+                JKPrint("推送添加失败：\(error.localizedDescription)")
+            } else {
+                JKPrint("推送已添加成功")
             }
-            JKPrint("推送已添加成功")
+            handler?(center, request, error as NSError?)
         }
     }
     

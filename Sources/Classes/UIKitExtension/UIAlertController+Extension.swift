@@ -49,12 +49,15 @@ public extension UIAlertController {
     // MARK: 1.4、跳转 UIAlertController
     /// UIAlertController
     func show() {
+        let presentAction: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            // 使用当前顶层控制器，避免 rootViewController 上已有 modal 时无法展示
+            UIViewController.jk.topViewController()?.present(self, animated: true, completion: nil)
+        }
         if Thread.isMainThread {
-            UIApplication.jk.keyWindow?.rootViewController?.present(self, animated: true, completion: nil)
+            presentAction()
         } else {
-            DispatchQueue.main.async {
-                UIApplication.jk.keyWindow?.rootViewController?.present(self, animated: true, completion: nil)
-            }
+            DispatchQueue.main.async(execute: presentAction)
         }
     }
 
@@ -67,13 +70,21 @@ public extension UIAlertController {
         guard let inVC = vc else {
             return
         }
-        inVC.present(self, animated: true, completion: nil)
-        guard let deadline = deadline else {
-            return
+        let presentAction: () -> Void = { [weak self] in
+            guard let self = self else { return }
+            inVC.present(self, animated: true, completion: nil)
+            guard let deadline = deadline else {
+                return
+            }
+            JKAsyncs.asyncDelay(deadline, {}) { [weak self] in
+                guard let weakSelf = self else { return }
+                weakSelf.dismiss(animated: true, completion: nil)
+            }
         }
-        JKAsyncs.asyncDelay(deadline, {}) { [weak self] in
-            guard let weakSelf = self else { return }
-            weakSelf.dismiss(animated: true, completion: nil)
+        if Thread.isMainThread {
+            presentAction()
+        } else {
+            DispatchQueue.main.async(execute: presentAction)
         }
     }
     
@@ -83,7 +94,9 @@ public extension UIAlertController {
     func addActionTitles(_ titles: [String], handler: ((UIAlertController, UIAlertAction) -> Void)? = nil) -> Self {
         titles.forEach({ (string) in
             let style: UIAlertAction.Style = string == "取消" ? .cancel : .default
-            self.addAction(UIAlertAction(title: string, style: style, handler: { (action) in
+            self.addAction(UIAlertAction(title: string, style: style, handler: { [weak self] (action) in
+                // 避免 alert → action → handler 之间形成循环引用
+                guard let self = self else { return }
                 handler?(self, action)
             }))
         })

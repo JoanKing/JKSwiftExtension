@@ -14,7 +14,7 @@ class IntExtensionViewController: BaseViewController {
         super.viewDidLoad()
 
         headDataArray = ["一、基本的扩展方法", "二、Int 的基本转换", "三、转换为其他单位"]
-        dataArray = [["是否是偶数", "取区间内的随机数，如取  0..<10 之间的随机数"], ["转 Double", "转 Float", "转 Int64", "转 CGFloat", "转 String", "转 UInt", "转 CountableRange(可数的开区间)"], ["转换万单位", "转换为大小单位：UInt64 -> bytes, KB, MB, GB, TB, PB, EB, ZB, YB", "数量转换(比如帖子浏览数量)"]]
+        dataArray = [["是否是偶数", "取区间内的随机数，如取  0..<10 之间的随机数", "取区间内的多个随机数（可重复），如取 0..<10 之间的随机数"], ["转 Double", "转 Float", "转 Int64", "转 CGFloat", "转 String", "转 UInt", "转 CountableRange(可数的开区间)"], ["转换万单位", "转换为大小单位：UInt64 -> bytes, KB, MB, GB, TB, PB, EB, ZB, YB", "数量转换(比如帖子浏览数量)"]]
     }
 }
 
@@ -132,10 +132,17 @@ extension IntExtensionViewController {
 // MARK: - 一、基本的扩展方法
 extension IntExtensionViewController {
     
+    // MARK: 1.03、取区间内的多个随机数（可重复），如取 0..<10 之间的随机数
+    @objc func test103() {
+        let range = 1..<10
+        JKPrint("随机 3 个：\(Int.jk.random(within: range, count: 3))")
+    }
+    
     // MARK: 1.02、取区间内的随机数，如取  0..<10 之间的随机数
     @objc func test102() {
         let range = 1..<10
         JKPrint("\(Int.jk.random(within: range))")
+        JKPrint("随机 1 个：\(Int.jk.random(within: range, count: 1))")
     }
     
     // MARK: 1.01、是否是偶数

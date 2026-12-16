@@ -33,15 +33,21 @@ public extension JKPOP where Base: UIScrollView {
     ///   - animated: 是否要动画
     func scroll(edege: Edge, animated: Bool = true) {
         var offset = self.base.contentOffset
+        // 使用 adjustedContentInset，兼容安全区/导航栏/标签栏自动 inset，并将底部/右侧位置限制在合法范围
+        let inset = self.base.adjustedContentInset
+        let minX = -inset.left
+        let minY = -inset.top
+        let maxX = max(minX, self.base.contentSize.width - self.base.bounds.size.width + inset.right)
+        let maxY = max(minY, self.base.contentSize.height - self.base.bounds.size.height + inset.bottom)
         switch edege {
         case .top:
-            offset.y =  -self.base.contentInset.top
+            offset.y = minY
         case .left:
-            offset.x = -self.base.contentInset.left
+            offset.x = minX
         case .bottom:
-            offset.y = self.base.contentSize.height - self.base.bounds.size.height + self.base.contentInset.bottom
+            offset.y = maxY
         case .right:
-            offset.x = self.base.contentSize.width - self.base.bounds.size.width + self.base.contentInset.right
+            offset.x = maxX
         }
         self.base.setContentOffset(offset, animated: animated)
     }
@@ -50,23 +56,28 @@ public extension JKPOP where Base: UIScrollView {
     /// 获取 ScrollView 的 contentScroll 长图像
     /// - Parameter completionHandler: 获取闭包
     func snapShotContentScroll(_ completionHandler: @escaping (_ screenShotImage: UIImage?) -> Void) {
+        let bounds = self.base.bounds
+        // 未布局时 bounds 高度为 0，会导致除零/无限大，截图前先校验
+        guard bounds.width > 0, bounds.height > 0,
+              self.base.contentSize.width > 0, self.base.contentSize.height > 0 else {
+            completionHandler(nil)
+            return
+        }
         /// 放一个假的封面
         let snapShotView = self.base.snapshotView(afterScreenUpdates: true)
-        snapShotView?.frame = CGRect(x: self.base.frame.origin.x, y: self.base.frame.origin.y, width: (snapShotView?.frame.size.width)!, height: (snapShotView?.frame.size.height)!)
-        self.base.superview?.addSubview(snapShotView!)
+        if let snapShotView = snapShotView {
+            snapShotView.frame = self.base.frame
+            self.base.superview?.addSubview(snapShotView)
+        }
         ///  基的原点偏移
         let originOffset = self.base.contentOffset
         /// 分页
-        let page  = floorf(Float(self.base.contentSize.height / self.base.bounds.height))
-        // 防止size：(0, 0)崩溃
-        var contentSize = self.base.contentSize
-        if contentSize.width <= 0 || contentSize.height <= 0 {
-            contentSize = CGSize(width: 1, height: 1)
-        }
+        let pageCount = max(1, Int(ceil(self.base.contentSize.height / bounds.height)))
+        let contentSize = self.base.contentSize
         /// 打开位图上下文大小为截图的大小
         UIGraphicsBeginImageContextWithOptions(contentSize, false, UIScreen.main.scale)
         /// 这个方法是一个绘图，里面可能有递归调用
-        self.snapShotContentScrollPage(index: 0, maxIndex: Int(page), callback: { () -> Void in
+        self.snapShotContentScrollPage(index: 0, maxIndex: pageCount - 1, callback: { () -> Void in
             let screenShotImage = UIGraphicsGetImageFromCurrentImageContext()
             UIGraphicsEndImageContext()
             /// 设置原点偏移
@@ -83,8 +94,8 @@ public extension JKPOP where Base: UIScrollView {
     /// 根据偏移量和页数绘制
     /// 此方法为绘图，根据偏移量和页数可能会递归调用insideraw
     private func snapShotContentScrollPage(index: Int, maxIndex: Int, callback: @escaping () -> Void) {
-        self.base.setContentOffset(CGPoint(x: 0, y: CGFloat(index) * self.base.frame.size.height), animated: false)
-        let splitFrame = CGRect(x: 0, y: CGFloat(index) * self.base.frame.size.height, width: base.bounds.size.width, height: base.bounds.size.height)
+        self.base.setContentOffset(CGPoint(x: 0, y: CGFloat(index) * self.base.bounds.size.height), animated: false)
+        let splitFrame = CGRect(x: 0, y: CGFloat(index) * self.base.bounds.size.height, width: base.bounds.size.width, height: base.bounds.size.height)
         JKAsyncs.asyncDelay(Double(Int64(0.3 * Double(NSEC_PER_SEC))) / Double(NSEC_PER_SEC)) {
         } mainTask: {
             self.base.drawHierarchy(in: splitFrame, afterScreenUpdates: true)

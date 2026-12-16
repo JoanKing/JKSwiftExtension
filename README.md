@@ -50,6 +50,14 @@ end
 <img src="https://github.com/JoanKing/JKSwiftExtension/assets/19670000/5611a91f-e083-4c77-8ef8-bdc4a91a13c9" alt="微信交流群" width="220">
 
 ## 版本说明
+  - 2.10.0、版本(2026.12.16)
+    - 日期：DateFormatter 改为线程本地并按 format/locale/timeZone 缓存，移除共享可变 formatter；修复 weekday/monthAsString 英文输出、dateStyle 参数失效、isThisWeek 判断错误、解析时区不一致等问题
+    - 加密：scaCrypt 暴露运算模式、填充模式、字符集、输出格式和 Base64 换行参数；修复短密钥补 0/截断、IV 长度处理、Base64 换行兼容
+    - String/Foundation：修复 toInt 溢出、splitByLength 死循环、十六进制编解码、unicodeEncode 非 BMP 字符、NSRange UTF-16、身份证 2000 年后校验、NSObject hook、NSDecimalNumber 整除判断，以及 FileManager/Data/Array/Dictionary/CLLocation/Bundle/UIDevice 等崩溃与逻辑问题
+    - UIKit：修复 UIImage 圆角、tint、渐变、压缩、方向、动图解析问题；修复 UIButton 倒计时与防连点、UIAlertController 循环引用、UIScrollView 长截图、UITextField/UITextView 粘贴识别、UIViewController hook_present、UICollectionView Xib 注册复用标识、滚动到边界等问题
+    - SmallTools：JKWeakTimer 线程安全、JKTaskManager 调度竞争、JKWaterFallLayout 数据变化崩溃、JKRollingNoticeView Timer 释放、JKDiamondView mask 显示、JKDarkModeUtil 跨天时间、JKUnitConverter 温度换算、JKGlobalTools ifa_addr 判空、JKImageButton 布局缓存、JKTransparentHitTestImageView 公开属性等
+    - Protocol：JKEmitterable emitterShape、JKNibLoadable Bundle 查找、JKPOP+String numberCount 访问级别
+    - 其他：新增 Int.jk.random(within:count:)，完善 UICollectionView 测试用例，修复防连点触摸穿透与重复添加 target 的安全去重
   - 2.9.2、版本(2026.10.15)
     - JKPrint：统一使用 timestamp()(gettimeofday+strftime)生成时间，移除 DateFormatter 及其共享可变实例；写文件前先判断 isWriteLog，打印保持同步、写文件异步；删除重复的串行队列与本地写入逻辑，统一走 JKFileLog
     - JKFileLog：抽取公用 timestamp() 统一时间来源；writeLog 写文件不再包含 file/line/column/function，改为「时间\t内容」；新增目录/文件创建缓存 preparedLogPaths 减少磁盘 IO，removeLogFile 同步失效缓存；统一新旧 FileHandle 写入 API；writeSimpleLog 新增可选 time 参数

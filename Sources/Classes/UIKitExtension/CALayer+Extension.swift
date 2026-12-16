@@ -208,7 +208,8 @@ public extension JKPOP where Base: CALayer {
                         repeatNumber: Float = 1,
                         removedOnCompletion: Bool = false,
                         option: CAMediaTimingFunctionName = .default) {
-        baseBasicAnimation(keyPath: "transform.translation.x", startValue: base.position, endValue: moveValue, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
+        // position.x/position.y 才是数值型 keyPath，且起始值应取当前位置分量
+        baseBasicAnimation(keyPath: "position.x", startValue: base.position.x, endValue: moveValue, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
     }
     
     // MARK: 2.3、移动Y
@@ -225,7 +226,7 @@ public extension JKPOP where Base: CALayer {
                         repeatNumber: Float = 1,
                         removedOnCompletion: Bool = false,
                         option: CAMediaTimingFunctionName = .default) {
-        baseBasicAnimation(keyPath: "transform.translation.y", startValue: base.position, endValue: moveValue, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
+        baseBasicAnimation(keyPath: "position.y", startValue: base.position.y, endValue: moveValue, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
     }
     
     // MARK: 2.4、圆角动画
@@ -242,7 +243,7 @@ public extension JKPOP where Base: CALayer {
                                repeatNumber: Float = 1,
                                removedOnCompletion: Bool = false,
                                option: CAMediaTimingFunctionName = .default) {
-        baseBasicAnimation(keyPath: "cornerRadius", startValue: base.position, endValue: cornerRadius, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
+        baseBasicAnimation(keyPath: "cornerRadius", startValue: base.cornerRadius, endValue: cornerRadius, duration: duration, delay: delay, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
     }
     
     // MARK: 2.5、缩放动画
@@ -473,8 +474,8 @@ public extension JKPOP where Base: CALayer {
          fromTop: 从顶部
          fromBottom: 从底部
          */
-        transition.subtype = .fromLeft
-        transition.duration = 1
+        transition.subtype = subtype
+        transition.duration = duration
         base.add(transition, forKey: nil)
     }
 }
@@ -509,7 +510,7 @@ public extension JKPOP where Base: CALayer {
                                   repeatNumber: Float = 1,
                                   removedOnCompletion: Bool = false,
                                   option: CAMediaTimingFunctionName = .default) {
-        baseSpringAnimation(path: "bounds", toValue: toValue, mass: mass, stiffness: stiffness, damping: damping, initialVelocity: initialVelocity, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
+        baseSpringAnimation(path: "bounds", toValue: toValue, delay: delay, mass: mass, stiffness: stiffness, damping: damping, initialVelocity: initialVelocity, repeatNumber: repeatNumber, removedOnCompletion: removedOnCompletion, option: option)
     }
     
     // MARK: 弹簧的基类动画
@@ -548,6 +549,7 @@ public extension JKPOP where Base: CALayer {
         springAnimation.initialVelocity = initialVelocity
         // settlingDuration：结算时间（根据动画参数估算弹簧开始运动到停止的时间，动画设置的时间最好根据此时间来设置）
         springAnimation.duration = springAnimation.settlingDuration
+        springAnimation.repeatCount = repeatNumber
         springAnimation.toValue = toValue
         springAnimation.isRemovedOnCompletion = removedOnCompletion
         springAnimation.fillMode = CAMediaTimingFillMode.forwards
@@ -583,6 +585,7 @@ public extension JKPOP where Base: CALayer {
         animationGroup.beginTime = CACurrentMediaTime() + delay
         animationGroup.animations = animations
         animationGroup.duration = duration
+        animationGroup.repeatCount = repeatNumber
         animationGroup.fillMode = .forwards
         animationGroup.isRemovedOnCompletion = removedOnCompletion
         // 动画的时间节奏控制 方式

@@ -274,7 +274,7 @@ class TextFildViewTestViewController: UIViewController {
     
     /// "限制输入10个数字
     private var textFiledView1: TestTextFiledView = {
-        let view = TestTextFiledView(frame: CGRect.zero, placeholderContent: "限制输入20个字符", regex: JKRegexCharacterType.type14.rawValue, maxCharacters: 20, lenghType: .count)
+        let view = TestTextFiledView(frame: CGRect.zero, placeholderContent: "限制输入10个字符", regex: JKRegexCharacterType.type14.rawValue, maxCharacters: 10, lenghType: .count)
         view.infoTextField.keyboardType = .default
         // 关闭文本框的自动纠错功能：t
         view.infoTextField.autocorrectionType = .no

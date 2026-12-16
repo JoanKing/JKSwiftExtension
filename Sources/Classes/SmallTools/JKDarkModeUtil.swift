@@ -148,18 +148,9 @@ public extension JKDarkModeUtil {
     // MARK: 智能换肤时间选择后
     /// 智能换肤时间选择后
     static func setSmartPeelingTimeChange(startTime: String, endTime: String) {
-        /// 是否是浅色
-        var light: Bool = false
-        if JKDarkModeUtil.isSmartPeelingTime(startTime: startTime, endTime: endTime), JKDarkModeUtil.isLight {
-            light = false
-        } else {
-            if !JKDarkModeUtil.isLight {
-                light = true
-            } else {
-                JKDarkModeUtil.SmartPeelingTimeIntervalValue = startTime + "~" + endTime
-                return
-            }
-        }
+        // 先保存新区间再判断当前所处模式，避免用旧模式覆盖新时间段
+        let isDarkTime = JKDarkModeUtil.isSmartPeelingTime(startTime: startTime, endTime: endTime)
+        let light = !isDarkTime
         JKDarkModeUtil.SmartPeelingTimeIntervalValue = startTime + "~" + endTime
         
         if #available(iOS 13.0, *) {
@@ -208,20 +199,24 @@ public extension JKDarkModeUtil {
     static func isSmartPeelingTime(startTime: String? = nil, endTime: String? = nil) -> Bool {
         // 获取暗黑模式时间的区间，转为两个时间戳，取出当前的时间戳，看是否在区间内，在的话：黑色，否则白色
         var timeIntervalValue: [String] = []
-        if startTime != nil && endTime != nil {
-            timeIntervalValue = [startTime!, endTime!]
+        if let startTime = startTime, let endTime = endTime {
+            timeIntervalValue = [startTime, endTime]
         } else {
             timeIntervalValue = JKDarkModeUtil.SmartPeelingTimeIntervalValue.jk.separatedByString(with: "~")
         }
+        guard timeIntervalValue.count == 2 else { return false }
         // 1、时间区间分隔为：开始时间 和 结束时间
         // 2、当前的时间转时间戳
         let currentDate = Date()
-        let currentTimeStamp = Int(currentDate.jk.dateToTimeStamp())!
+        let currentTimeStamp = Int(currentDate.timeIntervalSince1970)
         let dateString = currentDate.jk.toformatterTimeString(formatter: "yyyy-MM-dd")
-        let startTimeStamp = Int(Date.jk.formatterTimeStringToTimestamp(timesString: dateString + " " + timeIntervalValue[0], formatter: "yyyy-MM-dd HH:mm", timestampType: .second))!
-        var endTimeStamp = Int(Date.jk.formatterTimeStringToTimestamp(timesString: dateString + " " + timeIntervalValue[1], formatter: "yyyy-MM-dd HH:mm", timestampType: .second))!
+        let startTimestampString = Date.jk.formatterTimeStringToTimestamp(timesString: dateString + " " + timeIntervalValue[0], formatter: "yyyy-MM-dd HH:mm", timestampType: .second)
+        let endTimestampString = Date.jk.formatterTimeStringToTimestamp(timesString: dateString + " " + timeIntervalValue[1], formatter: "yyyy-MM-dd HH:mm", timestampType: .second)
+        guard let startTimeStamp = Int(startTimestampString), let endTimestamp = Int(endTimestampString) else { return false }
+        var endTimeStamp = endTimestamp
         if startTimeStamp > endTimeStamp {
-            endTimeStamp = endTimeStamp + 884600
+            // 跨天区间（如 21:00~8:00），结束时间属于次日，一天是 86400 秒
+            endTimeStamp = endTimeStamp + 86400
         }
         return currentTimeStamp >= startTimeStamp && currentTimeStamp <= endTimeStamp
     }

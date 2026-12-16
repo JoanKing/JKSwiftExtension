@@ -40,6 +40,7 @@ public class JKScrollviewCardLayout: UICollectionViewFlowLayout {
     }
     
     public override func prepare() {
+        super.prepare()
         if itemSize == CGSize(width: 1, height: 1) {
             itemSize = contentView.frame.size
         }
@@ -100,10 +101,9 @@ public class JKScrollviewCardLayout: UICollectionViewFlowLayout {
     
     public override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint, withScrollingVelocity velocity: CGPoint) -> CGPoint {
         var targetContentOffset = super.targetContentOffset(forProposedContentOffset: proposedContentOffset)
-        guard let layoutAttributes = layoutAttributesForElements(in: contentView.bounds) as? [JKBannerAttributes] else {
-            return targetContentOffset
-        }
-        guard !layoutAttributes.isEmpty else {
+        // 需要查询“目标偏移附近”的 attributes，而不是当前可见区域，否则快速滑动无法正确吸附
+        let proposedRect = CGRect(origin: proposedContentOffset, size: contentView.bounds.size)
+        guard let layoutAttributes = layoutAttributesForElements(in: proposedRect) as? [JKBannerAttributes], !layoutAttributes.isEmpty else {
             return targetContentOffset
         }
         switch scrollDirection {
@@ -145,4 +145,3 @@ class JKBannerAttributes: UICollectionViewLayoutAttributes {
         return super.isEqual(o) && o.centerX == centerX && o.centerY == centerY
     }
 }
-

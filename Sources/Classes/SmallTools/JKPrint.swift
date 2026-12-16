@@ -59,7 +59,7 @@ public func JKPrintBrief(_ items: Any..., separator: String = " ", terminator: S
 
 public func JKPrintPointer<T>(ptr: UnsafePointer<T>) {
     #if DEBUG
-    print("内存地址：\(ptr)) --------------")
+    print("内存地址：\(ptr) --------------")
     #endif
 }
 
@@ -194,7 +194,10 @@ public struct JKMems<T> {
     
     /// 获得引用所指向内存的大小
     public static func size(ofRef v: T) -> Int {
-        return malloc_size(ptr(ofRef: v))
+        let p = ptr(ofRef: v)
+        // _EMPTY_PTR(0x1) 不是合法堆指针，直接传给 malloc_size 是未定义行为
+        guard p != _EMPTY_PTR else { return 0 }
+        return malloc_size(p)
     }
 }
 

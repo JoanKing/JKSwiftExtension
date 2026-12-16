@@ -164,7 +164,9 @@ public extension JKPOP where Base: NSAttributedString {
         // 创建带有图片的富文本
         let string = NSAttributedString(attachment: attch)
         // 将图片添加到富文本
-        attributedString.insert(string, at: imgIndex)
+        // NSMutableAttributedString 的插入位置是 UTF-16 偏移，越界会抛 NSRangeException
+        let safeIndex = min(max(imgIndex, 0), attributedString.length)
+        attributedString.insert(string, at: safeIndex)
         return attributedString
     }
     
@@ -239,21 +241,17 @@ public extension JKPOP where Base: NSAttributedString {
     /// - Returns: range数组
     private func getStringRangeArray(with textArray: Array<String>) -> Array<NSRange> {
         var rangeArray = Array<NSRange>()
-        // 遍历
+        let nsString = base.string as NSString
+        // 遍历：直接按 NSString 查找，保证返回的 NSRange 是 UTF-16 口径且支持 emoji
         for str in textArray {
-            if base.string.contains(str) {
-                let subStrArr = base.string.components(separatedBy: str)
-                var subStrIndex = 0
-                for i in 0 ..< (subStrArr.count - 1) {
-                    let subDivisionStr = subStrArr[i]
-                    if i == 0 {
-                        subStrIndex += (subDivisionStr.lengthOfBytes(using: .unicode) / 2)
-                    } else {
-                        subStrIndex += (subDivisionStr.lengthOfBytes(using: .unicode) / 2 + str.lengthOfBytes(using: .unicode) / 2)
-                    }
-                    let newRange = NSRange(location: subStrIndex, length: str.count)
-                    rangeArray.append(newRange)
-                }
+            guard !str.isEmpty else { continue }
+            var searchRange = NSRange(location: 0, length: nsString.length)
+            while searchRange.length > 0 {
+                let foundRange = nsString.range(of: str, options: [], range: searchRange)
+                if foundRange.location == NSNotFound { break }
+                rangeArray.append(foundRange)
+                let nextLocation = foundRange.location + foundRange.length
+                searchRange = NSRange(location: nextLocation, length: nsString.length - nextLocation)
             }
         }
         return rangeArray
@@ -265,16 +263,12 @@ public extension JKPOP where Base: NSAttributedString {
     /// - Returns: 图片
     private func loadImage(imageName: String) -> UIImage? {
         if imageName.hasPrefix("http://") || imageName.hasPrefix("https://") {
-            let imageURL = URL(string: imageName)
-            var imageData: Data? = nil
-            do {
-                imageData = try Data(contentsOf: imageURL!)
-                return UIImage(data: imageData!)!
-            } catch {
-                return nil
-            }
+            guard let imageURL = URL(string: imageName),
+                  let imageData = try? Data(contentsOf: imageURL),
+                  let image = UIImage(data: imageData) else { return nil }
+            return image
         }
-        return UIImage(named: imageName)!
+        return UIImage(named: imageName)
     }
 }
 

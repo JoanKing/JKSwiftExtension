@@ -83,27 +83,25 @@ public extension JKPOP where Base == Date {
     }
     
     // MARK: 1.11、从日期获取 星期(英文)
-    /// 从日期获取 星期
+    /// 从日期获取 星期(英文)
     var weekday: String {
-        jk_formatter.dateFormat = "EEEE"
-        return jk_formatter.string(from: self.base)
+        // dateFormat "EEEE" 会跟随 formatter.locale，中文环境下会输出“星期一”；
+        // 使用独立的配置缓存，避免影响其他日期格式化方法
+        return jk_formatDate(self.base, format: "EEEE", locale: Locale(identifier: "en_US_POSIX"))
     }
     
     // MARK: 1.12、从日期获取 星期(中文)
     var weekdayStringFromDate: String {
         let weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"]
-        var calendar = Calendar(identifier: .gregorian)
-        let timeZone = TimeZone(identifier: "Asia/Shanghai")
-        calendar.timeZone = timeZone!
-        let theComponents = calendar.dateComponents([.weekday], from: self.base as Date)
-        return  weekdays[theComponents.weekday! - 1]
+        let weekday = Calendar.current.component(.weekday, from: self.base)
+        guard (1...7).contains(weekday) else { return "" }
+        return weekdays[weekday - 1]
     }
     
     // MARK: 1.13、从日期获取 月(英文)
-    /// 从日期获取 月(英文)
+    /// 从日期获取 月(英文)，如 December
     var monthAsString: String {
-        jk_formatter.dateFormat = "MM"
-        return jk_formatter.string(from: self.base)
+        return jk_formatDate(self.base, format: "MMMM", locale: Locale(identifier: "en_US_POSIX"))
     }
 }
 
@@ -128,10 +126,8 @@ public extension JKPOP where Base == Date {
         // 时间戳转为Date
         let date = timestampToFormatterDate(timestamp: timestamp)
         // let dateFormatter = DateFormatter()
-        // 设置 dateFormat
-        jk_formatter.dateFormat = format
-        // 按照dateFormat把Date转化为String
-        return jk_formatter.string(from: date)
+        // 按指定格式把 Date 转化为 String
+        return jk_formatDate(date, format: format, locale: Locale.current)
     }
     
     // MARK: 2.2、时间戳(支持 10 位 和 13 位) 转 Date
@@ -140,18 +136,11 @@ public extension JKPOP where Base == Date {
     /// - Returns: 返回 Date
     static func timestampToFormatterDate(timestamp: String) -> Date {
         guard timestamp.count == 10 ||  timestamp.count == 13 else {
-            #if DEBUG
-            fatalError("时间戳位数不是 10 也不是 13")
-            #else
+            // 非法时间戳返回当前时间，避免崩溃
             return Date()
-            #endif
         }
         guard let timestampInt = timestamp.jk.toInt() else {
-            #if DEBUG
-            fatalError("时间戳位有问题")
-            #else
             return Date()
-            #endif
         }
         let timestampValue = timestamp.count == 10 ? timestampInt : timestampInt / 1000
         // 时间戳转为Date
@@ -191,10 +180,7 @@ public extension JKPOP where Base == Date {
     /// - Parameter format: 转换的格式
     /// - Returns: 返回具体的字符串
     func toformatterTimeString(formatter: String = "yyyy-MM-dd HH:mm:ss") -> String {
-        // let dateFormatter = DateFormatter()
-        jk_formatter.timeZone = TimeZone.autoupdatingCurrent
-        jk_formatter.dateFormat = formatter
-        return jk_formatter.string(from: self.base)
+        return jk_formatDate(self.base, format: formatter, locale: Locale.current)
     }
     
     // MARK: 2.4、带格式的时间转 时间戳，支持返回 13位 和 10位的时间戳，时间字符串和时间格式必须保持一致
@@ -205,14 +191,9 @@ public extension JKPOP where Base == Date {
     ///   - timestampType: 返回的时间戳类型，默认是秒 10 为的时间戳字符串
     /// - Returns: 返回转化后的时间戳
     static func formatterTimeStringToTimestamp(timesString: String, formatter: String, timestampType: JKTimestampType = .second) -> String {
-        jk_formatter.dateFormat = formatter
-        jk_formatter.locale = NSLocale.system
-        guard let date = jk_formatter.date(from: timesString) else {
-            #if DEBUG
-            fatalError("日期格式不匹配")
-            #else
+        guard let date = jk_parseDate(timesString, format: formatter, locale: NSLocale.system as Locale) else {
+            // 格式不匹配返回空串，避免崩溃
             return ""
-            #endif
         }
         if timestampType == .second {
             return "\(Int(date.timeIntervalSince1970))"
@@ -227,14 +208,9 @@ public extension JKPOP where Base == Date {
     ///   - formatter: 格式
     /// - Returns: 返回 Date
     static func formatterTimeStringToDate(timesString: String, formatter: String) -> Date {
-        jk_formatter.dateFormat = formatter
-        jk_formatter.locale = NSLocale.system
-        guard let date = jk_formatter.date(from: timesString) else {
-            #if DEBUG
-            fatalError("时间有问题")
-            #else
+        guard let date = jk_parseDate(timesString, format: formatter, locale: NSLocale.system as Locale) else {
+            // 格式不匹配返回当前时间，避免崩溃
             return Date()
-            #endif
         }
         /*
         guard let resultDate = getNowDateFromatAnDate(date) else {
@@ -330,7 +306,7 @@ public extension JKPOP where Base == Date {
     func toLocalDateFormatterStyleString(locale: Locale = Locale.current, formatter: String = "yyyyMMMd", dateStyle: DateFormatter.Style = .short, timeStyle: DateFormatter.Style = .none, timeZone: TimeZone = TimeZone.autoupdatingCurrent) -> String {
         let dateFormatter = DateFormatter()
         dateFormatter.timeZone = timeZone
-        dateFormatter.dateStyle = .short
+        dateFormatter.dateStyle = dateStyle
         dateFormatter.timeStyle = timeStyle
         dateFormatter.setLocalizedDateFormatFromTemplate(formatter)
         dateFormatter.locale = locale
@@ -473,11 +449,10 @@ public extension JKPOP where Base == Date {
     /// - Returns: 是否为本周
     var isThisWeek: Bool {
         let calendar = Calendar.current
-        // 当前时间
-        let nowComponents = calendar.dateComponents([.weekday, .month, .year], from: Date())
-        // self
-        let selfComponents = calendar.dateComponents([.weekday,.month,.year], from: self.base as Date)
-        return (selfComponents.year == nowComponents.year) && (selfComponents.month == nowComponents.month) && (selfComponents.weekday == nowComponents.weekday)
+        // 按“周所属年份 + 第几周”判断，不能比较 weekday/month/year（同一星期几的上周会误判为本周）
+        let nowComponents = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: Date())
+        let selfComponents = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: self.base)
+        return selfComponents.yearForWeekOfYear == nowComponents.yearForWeekOfYear && selfComponents.weekOfYear == nowComponents.weekOfYear
     }
     
     // MARK: 4.13、是否为12小时制
@@ -629,7 +604,8 @@ public extension JKPOP where Base == Date {
         case 2:
             return currentYearIsLeapYear ? 29 : 28
         default:
-            fatalError("非法的月份:\(month)")
+            // 非法月份返回 0，避免崩溃
+            return 0
         }
     }
 }

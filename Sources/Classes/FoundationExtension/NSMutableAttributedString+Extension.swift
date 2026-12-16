@@ -130,18 +130,18 @@ public extension NSMutableAttributedString {
         }
         // 整体富文本的设置
         let allContentDic: [NSAttributedString.Key: Any] = [.font: contentFont, .foregroundColor: contentTextColor, .paragraphStyle: allParaStyle]
-        allContentAttributedString.addAttributes(allContentDic, range: NSRange(location: 0, length: allContent.count))
-        
+        allContentAttributedString.addAttributes(allContentDic, range: NSRange(location: 0, length: allContentAttributedString.length))
+
         let highlightRichTextAttrsDic: [NSAttributedString.Key: Any] = [.font: highlightRichTextFont, .foregroundColor: highlightRichTextColor, .paragraphStyle: allParaStyle]
-        allContentAttributedString.addAttributes(allContentDic, range: NSRange(location: 0, length: allContent.count))
         // 单个高亮文本的设置
         for item in highlightRichTexts {
             let itemRanges = allContent.jk.nsRange(of: item)
             if itemRanges.count > 0 {
-                allContentAttributedString.addAttributes(highlightRichTextAttrsDic, range: itemRanges[0])
+                for range in itemRanges {
+                    allContentAttributedString.addAttributes(highlightRichTextAttrsDic, range: range)
+                }
             }
         }
         return allContentAttributedString
     }
 }
-

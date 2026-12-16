@@ -22,7 +22,12 @@ public extension JKPOP where Base == CLLocation {
     static func reverseGeocode(latitude: CLLocationDegrees, longitude: CLLocationDegrees, completionHandler: @escaping CLGeocodeCompletionHandler) {
         let geocoder = CLGeocoder()
         let currentLocation = CLLocation(latitude: latitude, longitude: longitude)
-        geocoder.reverseGeocodeLocation(currentLocation, completionHandler: completionHandler)
+        geocoder.reverseGeocodeLocation(currentLocation) { placemarks, error in
+            // 在完成前保持 geocoder 存活，否则异步编码可能被取消
+            withExtendedLifetime(geocoder) {
+                completionHandler(placemarks, error)
+            }
+        }
     }
     
     // MARK: 1.2、地理信息编码
@@ -32,7 +37,11 @@ public extension JKPOP where Base == CLLocation {
     ///   - completionHandler: 回调函数
     static func locationEncode(address: String, completionHandler: @escaping CLGeocodeCompletionHandler) {
         let geocoder = CLGeocoder()
-        geocoder.geocodeAddressString(address, completionHandler: completionHandler)
+        geocoder.geocodeAddressString(address) { placemarks, error in
+            withExtendedLifetime(geocoder) {
+                completionHandler(placemarks, error)
+            }
+        }
     }
     
     //MARK: 1.3、点与点之间的距离

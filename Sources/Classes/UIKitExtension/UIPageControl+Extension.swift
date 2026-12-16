@@ -24,8 +24,9 @@ public extension JKPOP where Base: UIPageControl {
         view.pageIndicatorTintColor = pageIndicatorTintColor
         view.isUserInteractionEnabled = true
         view.hidesForSinglePage = true
-        view.currentPage = 0
         view.numberOfPages = numberOfPages
+        // 必须先设置 numberOfPages 再设置 currentPage，且使用入参 currentPage
+        view.currentPage = currentPage
         return view
     }
 }

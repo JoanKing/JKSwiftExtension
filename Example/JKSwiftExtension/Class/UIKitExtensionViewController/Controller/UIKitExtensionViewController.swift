@@ -44,8 +44,40 @@ class UIKitExtensionViewController: UIViewController {
         self.edgesForExtendedLayout = []
         self.view.backgroundColor = UIColor.green
   
-        dataArray = ["UITabBarController+Extension", "WKWebView+Extension", "CAGradientLayer+Extension", "UITabbar+Extension", "UIView+Extension", "UITableViewCell+Extension", "UISlider+Extension", "UICollectionView+Extension", "UINavigationBar+Extension", "CALayer+Extension", "CATextLayer+Extension", "UIAlertController+Extension", "UIApplication+Extension", "UIBarButtonItem+Extension", "UIBezierPath+Extension", "UIButton+Extension", "UIControl+Extension", "UIImage+Extension", "UIImageView+Extension", "UILabel+Extension", "UINavigationController+Extension", "UIColor+Extension", "UIScreen+Extension", "UIScrollView+Extension", "UIStackView+Extension", "UISwitch+Extension", "UITableView+Extension", "UITextField+Extension", "UITextView+Extension", "UIViewController+Extension", "UIVisualEffectView+Extension"]
-        finishedDataArray = ["UIButton+Extension", "UIView+Extension"]
+        dataArray = [
+            "CAGradientLayer+Extension",
+            "CALayer+Extension",
+            "CATextLayer+Extension",
+            "UIAlertController+Extension",
+            "UIApplication+Extension",
+            "UIBarButtonItem+Extension",
+            "UIBezierPath+Extension",
+            "UIButton+Extension",
+            "UICollectionView+Extension",
+            "UIColor+Extension",
+            "UIControl+Extension",
+            "UIImage+Extension",
+            "UIImageView+Extension",
+            "UILabel+Extension",
+            "UINavigationBar+Extension",
+            "UINavigationController+Extension",
+            "UIScreen+Extension",
+            "UIScrollView+Extension",
+            "UISlider+Extension",
+            "UIStackView+Extension",
+            "UISwitch+Extension",
+            "UITabbar+Extension",
+            "UITabBarController+Extension",
+            "UITableView+Extension",
+            "UITableViewCell+Extension",
+            "UITextField+Extension",
+            "UITextView+Extension",
+            "UIView+Extension",
+            "UIViewController+Extension",
+            "UIVisualEffectView+Extension",
+            "WKWebView+Extension"
+        ]
+        finishedDataArray = ["UIButton+Extension", "UIView+Extension", "UITabBarController+Extension"]
         initUI()
     }
     

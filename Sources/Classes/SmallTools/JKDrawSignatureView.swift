@@ -89,10 +89,12 @@ public class JKDrawSignatureView: UIView {
      
     /// 将签名保存为UIImage
     public func getSignature() -> UIImage {
-        UIGraphicsBeginImageContext(CGSize(width: self.bounds.size.width, height: self.bounds.size.height))
-        self.layer.render(in: UIGraphicsGetCurrentContext()!)
-        let signature: UIImage = UIGraphicsGetImageFromCurrentImageContext()!
-        UIGraphicsEndImageContext()
-        return signature
+        let size = self.bounds.size
+        guard size.width > 0, size.height > 0 else { return UIImage() }
+        UIGraphicsBeginImageContextWithOptions(size, false, UIScreen.main.scale)
+        defer { UIGraphicsEndImageContext() }
+        guard let context = UIGraphicsGetCurrentContext() else { return UIImage() }
+        self.layer.render(in: context)
+        return UIGraphicsGetImageFromCurrentImageContext() ?? UIImage()
     }
 }

@@ -91,6 +91,8 @@ extension StringExtensionViewController {
         debugPrint("原始字符串：\(str)")
         debugPrint("key：\(key)")
         debugPrint("加密后的字符串：\(newString)")
+        let newString1 = newString.jk.scaCrypt(cryptType: .DES, key: key, encode: false) ?? "解密失败"
+        debugPrint("解密后的字符串：\(newString1)")
     }
     
 }
@@ -199,10 +201,10 @@ extension StringExtensionViewController {
 // MARK: - 十三、进制之间的转换
 extension StringExtensionViewController {
     
-    // MARK: 13、17、十六进制字符串转化为data
+    // MARK: 13.17、十六进制字符串转化为data
     @objc func test1317() {
         // yourData
-        let stringValue = "yourData"
+        let stringValue = "😀"
         // 十六进制字符串
         let hexString = stringValue.jk.hexString() ?? ""
         // 十六进制字符串转为Data
@@ -350,9 +352,11 @@ extension StringExtensionViewController {
     //MARK: 11.12、字符串按照步长拆分为字符串数组
     /// 字符串按照步长拆分为字符串数组
     @objc func test1112() {
-        let testString = "晋太元捕鱼为3"
+        let testString = "晋太"
         let arrray = testString.jk.splitStringArray(length: 2)
-        JKPrint("\(testString)--拆分为：\(arrray)")
+        let testString2 = "晋太元捕鱼为3"
+        let arrray2 = testString2.jk.splitStringArray(length: 2)
+        JKPrint("\(testString) 拆分为：\(arrray)", "\(testString2) 拆分为：\(arrray2)")
     }
     
     //MARK: 11.11、匹配两个字符之间的内容
@@ -1235,10 +1239,10 @@ extension StringExtensionViewController {
         let value2 = str2.jk.toInt() ?? 0
         let str3 = "测试"
         let value3 = str3.jk.toInt() ?? 0
-        if let value = Int("129.21") {
-            
-        }
-        JKPrint("字符串: \(str1) 转 Int 后为：\(value1)", "字符串: \(str2) 转 Int 后为：\(value2)", "字符串: \(str3) 转 Int 后为：\(value3)")
+        let str4 = "999999999999999999999999999999"
+        let value4 = str4.jk.toInt()
+        
+        JKPrint("字符串: \(str1) 转 Int 后为：\(value1)", "字符串: \(str2) 转 Int 后为：\(value2)", "字符串: \(str3) 转 Int 后为：\(value3)", "字符串: \(str4) 转 Int 后为：\(value4)")
     }
     
     // MARK: 5.02、字符串转 Bool
@@ -1608,8 +1612,11 @@ extension StringExtensionViewController {
     
     // MARK: 1.13、提取出字符串中所有的URL链接
     @objc func test113() {
-        let str = "欢迎访问https://www.baidu.com，https://www.jianshu.com/u/8fed18ed70c9\n以及https://github.com/JoanKing"
-        JKPrint("测试字符串式：\(str)", "匹配到的链接：\(str.jk.getUrls() ?? [])")
+//        let str = "欢迎访问https://www.baidu.com，https://www.jianshu.com/u/8fed18ed70c9\n以及https://github.com/JoanKing"
+        let text = String(repeating: "😀", count: 20) + " https://example.com"
+        print(text.count)        // 40
+        print(text.utf16.count)  // 60
+        JKPrint("测试字符串式：\(text)", "匹配到的链接：\(text.jk.getUrls() ?? [])")
     }
     
     // MARK: 1.12、复制

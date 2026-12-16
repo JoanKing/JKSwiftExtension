@@ -22,9 +22,11 @@ public extension JKPOP where Base: UISwitch {
     ///   - controlEvents: 事件类型
     ///   - switchCallBack: 事件闭包
     /// - Returns: 闭包函数
-    func setHandle(controlEvents: UIControl.Event = .touchUpInside, switchCallBack: ((_ isOn: Bool?) -> ())?){
+    func setHandle(controlEvents: UIControl.Event = .valueChanged, switchCallBack: ((_ isOn: Bool?) -> ())?){
         base.swiftCallBack = switchCallBack
-        base.addTarget(base, action: #selector(base.swiftSwitchAction), for: controlEvents)
+        if !base.jk_hasAction(#selector(base.swiftSwitchAction), for: controlEvents) {
+            base.addTarget(base, action: #selector(base.swiftSwitchAction), for: controlEvents)
+        }
     }
 }
 

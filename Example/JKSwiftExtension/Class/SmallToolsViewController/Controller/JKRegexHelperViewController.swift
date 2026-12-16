@@ -40,7 +40,8 @@ extension JKRegexHelperViewController {
     // MARK: 1.05、正则匹配用户姓名
     @objc func test105() {
         let name = "##"
-        JKPrint("正则匹配用户姓名", "姓名：\(name) 是不是姓名：\(JKRegexHelper.validateUserName(name))")
+        let name2 = "李三"
+        JKPrint("正则匹配用户姓名", "姓名：\(name) 是不是姓名：\(JKRegexHelper.validateUserName(name))", "姓名：\(name)2 是不是姓名：\(JKRegexHelper.validateUserName(name2))")
     }
     
     // MARK: 1.04、判断是否是有效的手机号码

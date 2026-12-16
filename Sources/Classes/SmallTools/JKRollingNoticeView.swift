@@ -65,6 +65,8 @@ open class JKRollingNoticeView: UIView {
     private var willShowCell: JKNoticeViewCell?
     /// 是否正在执行cell动画
     private var isAnimating = false
+    /// 滚动会话标识：stopRoll 后旧的动画回调不能再修改状态
+    private var rollGeneration = 0
     
     // MARK: -
     open func register(_ cellClass: Swift.AnyClass?, forCellReuseIdentifier identifier: String) {
@@ -77,8 +79,7 @@ open class JKRollingNoticeView: UIView {
     
     open func dequeueReusableCell(withIdentifier identifier: String) -> JKNoticeViewCell? {
         for cell in self.reuseCells {
-            guard let reuseIdentifier = cell.reuseIdentifier else { return nil }
-            if reuseIdentifier.elementsEqual(identifier) {
+            if let reuseIdentifier = cell.reuseIdentifier, reuseIdentifier == identifier {
                 return cell
             }
         }
@@ -115,15 +116,18 @@ open class JKRollingNoticeView: UIView {
             return
         }
         
-        timer = Timer.scheduledTimer(timeInterval: stayInterval, target: self, selector: #selector(timerHandle), userInfo: nil, repeats: true)
-        if let __timer = timer {
-            RunLoop.current.add(__timer, forMode: .common)
+        // block 形式弱引用 self，避免 Timer 强持有视图导致无法释放
+        let newTimer = Timer(timeInterval: stayInterval, repeats: true) { [weak self] _ in
+            self?.timerHandle()
         }
+        RunLoop.current.add(newTimer, forMode: .common)
+        timer = newTimer
         resume()
     }
     
     // 如果想要释放，请在合适的地方停止timer。 例如 -viewDidDismiss
     open func stopRoll() {
+        rollGeneration &+= 1
         
         if let rollTimer = timer {
             rollTimer.invalidate()
@@ -175,15 +179,24 @@ open class JKRollingNoticeView: UIView {
             _needTryRoll = false
         }
     }
+    
+    deinit {
+        timer?.invalidate()
+    }
 }
 
 // MARK: 私有方法
 extension JKRollingNoticeView {
     
     @objc fileprivate func timerHandle() {
+        guard let count = self.dataSource?.numberOfRowsFor(roolingView: self), count > 0 else {
+            stopRoll()
+            return
+        }
         if isAnimating {
             return
         }
+        let generation = rollGeneration
         layoutCurrentCellAndWillShowCell()
         
         let w = self.frame.size.width
@@ -193,7 +206,8 @@ extension JKRollingNoticeView {
         UIView.animate(withDuration: 0.5, animations: {
             self.currentCell?.frame = CGRect(x: 0, y: -h, width: w, height: h)
             self.willShowCell?.frame = CGRect(x: 0, y: 0, width: w, height: h)
-        }) { (flag) in
+        }) { [weak self] (flag) in
+            guard let self = self, self.rollGeneration == generation else { return }
             if let cell0 = self.currentCell, let cell1 = self.willShowCell {
                 self.reuseCells.append(cell0)
                 cell0.removeFromSuperview()
@@ -205,7 +219,7 @@ extension JKRollingNoticeView {
     }
     
     fileprivate func layoutCurrentCellAndWillShowCell() {
-        guard let count = (self.dataSource?.numberOfRowsFor(roolingView: self)) else { return }
+        guard let count = (self.dataSource?.numberOfRowsFor(roolingView: self)), count > 0 else { return }
         
         if (_cIdx > count - 1) {
             _cIdx = 0
@@ -245,16 +259,8 @@ extension JKRollingNoticeView {
         }
         // debugPrint(String(format: "currentCell  %p", _cCell))
         // debugPrint(String(format: "willShowCell %p", _wCell))
-        let currentCellIdx = self.reuseCells.firstIndex(of: _cCell)
-        let willShowCellIdx = self.reuseCells.firstIndex(of: _wCell)
-        
-        if let index = currentCellIdx {
-            self.reuseCells.remove(at: index)
-        }
-        
-        if let index = willShowCellIdx {
-            self.reuseCells.remove(at: index)
-        }
+        // 一次性移除两个 cell，避免第一个删除后第二个索引失效/删错
+        self.reuseCells.removeAll { $0 === _cCell || $0 === _wCell }
     }
     
     @objc fileprivate func handleCellTapAction(){

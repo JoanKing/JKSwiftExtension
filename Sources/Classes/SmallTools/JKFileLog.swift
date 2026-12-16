@@ -116,7 +116,7 @@ extension JKFileLog {
                 write(stringToWrite, type: type, toStart: false)
             } else {
                 // 插入到开头：先读取旧内容再拼接
-                let oldContent = getFilePathContent(type: type)
+                let oldContent = _getFilePathContent(type: type)
                 let stringToWrite = dateString + "\t" + content + "\n" + oldContent
                 write(stringToWrite, type: type, toStart: true)
             }
@@ -181,7 +181,7 @@ extension JKFileLog {
                 write("\n" + dateString + " ：\(content)", type: type, toStart: false)
             } else {
                 // 插入到开头：先读取旧内容再拼接
-                let oldContent = getFilePathContent(type: type)
+                let oldContent = _getFilePathContent(type: type)
                 write(dateString + " ：\(content)" + "\n" + oldContent, type: type, toStart: true)
             }
         }
@@ -220,6 +220,14 @@ extension JKFileLog {
     /// - Parameter logFileName: 日志文件名字
     /// - Returns: 日志内容
     public static func getFilePathContent(type: JKFileLogType = .appBase) -> String {
+        // 与写入操作使用同一串行队列，避免读取到写入一半的内容
+        return queue.sync {
+            _getFilePathContent(type: type)
+        }
+    }
+    
+    /// 读取日志内容（仅允许在 `queue` 上调用）
+    private static func _getFilePathContent(type: JKFileLogType) -> String {
         // 1、获取文件路径
         let path = getLogFilePath(type)
         let fileURL = URL(fileURLWithPath: path)
@@ -252,14 +260,16 @@ extension JKFileLog {
     public static func removeLogFile(type: JKFileLogType = .appBase) -> Bool {
         // 1、获取文件路径
         let path = getLogFilePath(type)
-        // 2、移除缓存标记，保证下次写入会重新创建文件
-        queue.async { preparedLogPaths.remove(path) }
-        // 3、判断文件的路径是否存在
-        let fileURL = URL(fileURLWithPath: path)
-        guard FileManager.jk.judgeFileOrFolderExists(filePath: fileURL.path) else { return true }
-        // 4、存在的就进行移除
-        let result = FileManager.jk.removefile(filePath: fileURL.path)
-        return result.isSuccess
+        // 2、与写入操作在同一串行队列上执行，避免删除时仍有写入在排队
+        return queue.sync {
+            // 移除缓存标记，保证下次写入会重新创建文件
+            preparedLogPaths.remove(path)
+            // 判断文件的路径是否存在
+            let fileURL = URL(fileURLWithPath: path)
+            guard FileManager.jk.judgeFileOrFolderExists(filePath: fileURL.path) else { return true }
+            // 存在的就进行移除
+            return FileManager.jk.removefile(filePath: fileURL.path).isSuccess
+        }
     }
     
     //MARK: 3.04、导出日志
@@ -276,11 +286,20 @@ extension JKFileLog {
         guard FileManager.jk.judgeFileOrFolderExists(filePath: path) else { return false }
         // 3、导出日志
         let fileURL = URL(fileURLWithPath: path)
-        let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-        if let vc = currentVC {
-            vc.present(activityViewController, animated: true, completion: nil)
+        let presentActivity: () -> Void = {
+            // UIActivityViewController 的创建和展示都在主线程进行
+            let activityViewController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            if let vc = currentVC {
+                vc.present(activityViewController, animated: true, completion: nil)
+            } else {
+                UIViewController.jk.topViewController()?.present(activityViewController, animated: true, completion: nil)
+            }
+        }
+        // 展示控制器必须在主线程进行
+        if Thread.isMainThread {
+            presentActivity()
         } else {
-            UIViewController.jk.topViewController()?.present(activityViewController, animated: true, completion: nil)
+            DispatchQueue.main.async(execute: presentActivity)
         }
         return true
     }
@@ -320,6 +339,14 @@ extension JKFileLog {
         let fileURL = URL(fileURLWithPath: getLogFilePath(type))
         do {
             let fileHandle = try FileHandle(forWritingTo: fileURL)
+            defer {
+                // 任何写入/seek 抛错时也要关闭句柄，避免文件描述符泄漏
+                if #available(iOS 13.4, macOS 10.15.4, *) {
+                    try? fileHandle.close()
+                } else {
+                    fileHandle.closeFile()
+                }
+            }
             // 适配新旧版本 API 并安全写入
             if #available(iOS 13.4, macOS 10.15.4, *) {
                 if toStart {
@@ -328,7 +355,6 @@ extension JKFileLog {
                     try fileHandle.seekToEnd()
                 }
                 try fileHandle.write(contentsOf: data)
-                try fileHandle.close()
             } else {
                 if toStart {
                     fileHandle.seek(toFileOffset: 0)
@@ -336,7 +362,6 @@ extension JKFileLog {
                     fileHandle.seekToEndOfFile()
                 }
                 fileHandle.write(data)
-                fileHandle.closeFile()
             }
         } catch let error as NSError {
             debugPrint("failed to append: \(error)")

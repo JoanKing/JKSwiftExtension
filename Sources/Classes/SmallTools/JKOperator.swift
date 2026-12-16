@@ -29,5 +29,7 @@ infix operator |>>>| : BitwiseShiftPrecedence
 public func |>>>| (lhs: Int, rhs: Int) -> UInt32 {
     let truncating = Int32(truncatingIfNeeded: lhs)
     let value: UInt32 = UInt32(bitPattern: truncating)
+    // 负数/UInt32 表示不了的移位数会直接崩溃；移位 >= 32 时逻辑右移结果为 0
+    guard rhs >= 0, rhs < 32 else { return 0 }
     return value >> UInt32(rhs)
 }

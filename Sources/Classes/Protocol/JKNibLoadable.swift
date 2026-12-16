@@ -20,7 +20,14 @@ public extension JKNibLoadable where Self: UIView {
     /// - Parameter nibName: xib名字
     /// - Returns: 返回视图
     static func loadFromNib(_ nibName: String? = nil) -> Self {
-        let loadNme = nibName == nil ? "\(self)" : nibName!
-        return Bundle.main.loadNibNamed(loadNme, owner: nil, options: nil)?.first as! Self
+        let loadName = nibName ?? String(describing: self)
+        // 依次在当前类所在 Bundle（framework/SPM）和主 Bundle 中查找，避免只能加载主工程 xib
+        for bundle in [Bundle(for: Self.self), Bundle.main] {
+            if let views = bundle.loadNibNamed(loadName, owner: nil, options: nil),
+               let view = views.first(where: { $0 is Self }) as? Self {
+                return view
+            }
+        }
+        fatalError("JKNibLoadable: 无法在 Bundle 中找到名为 \(loadName) 且类型为 \(Self.self) 的 xib")
     }
 }

@@ -21,7 +21,7 @@ public struct JKContentSize {
     public static func textStringSize(string: String, size: CGSize, font: UIFont) -> CGSize {
         let options: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
         return string.boundingRect(
-            with: CGSize(width: size.width, height: CGFloat.greatestFiniteMagnitude),
+            with: CGSize(width: size.width, height: size.height),
             options: options,
             attributes: [NSAttributedString.Key.font: font],
             context: nil
@@ -38,7 +38,7 @@ public struct JKContentSize {
     /// - Returns: CGSize
     @discardableResult
     public static func attributedStringSize(attributedString: NSAttributedString, width: CGFloat, height: CGFloat, font: UIFont) -> CGSize {
-        let size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        let size = CGSize(width: width, height: height)
         let options: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
         return attributedString.boundingRect(
             with: size,
