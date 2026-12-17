@@ -362,6 +362,7 @@ open class JKImageButton: UIButton {
         spacing: CGFloat = 0,
         isHorizontalLayout: Bool = false
     ) {
+        let containerWidth = contentSize.width + contentEdgeInsets.left + contentEdgeInsets.right
         guard isHorizontalLayout else {
             // For vertical layout, just align each element
             switch contentHorizontalAlignment {
@@ -392,12 +393,12 @@ open class JKImageButton: UIButton {
             case .right:
                 if isImageViewShowing {
                     imageFrame = imageFrame.setX(
-                        bounds.width - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
+                        containerWidth - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
                     )
                 }
                 if isTitleLabelShowing {
                     titleFrame = titleFrame.setX(
-                        bounds.width - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.width
+                        containerWidth - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.width
                     )
                 }
                 
@@ -446,12 +447,12 @@ open class JKImageButton: UIButton {
                     // Doesn't fit, align to right
                     if isImageViewShowing {
                         imageFrame = imageFrame.setX(
-                            bounds.width - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
+                            containerWidth - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
                         )
                     }
                     if isTitleLabelShowing {
                         titleFrame = titleFrame.setX(
-                            bounds.width - contentEdgeInsets.right - imageTotalSize.width -
+                            containerWidth - contentEdgeInsets.right - imageTotalSize.width -
                             spacing - titleTotalSize.width + titleEdgeInsets.left
                         )
                     }
@@ -486,12 +487,12 @@ open class JKImageButton: UIButton {
                 if contentWidth <= contentSize.width {
                     if isTitleLabelShowing {
                         titleFrame = titleFrame.setX(
-                            bounds.width - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.width
+                            containerWidth - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.width
                         )
                     }
                     if isImageViewShowing {
                         imageFrame = imageFrame.setX(
-                            bounds.width - contentEdgeInsets.right - titleTotalSize.width -
+                            containerWidth - contentEdgeInsets.right - titleTotalSize.width -
                             spacing - imageTotalSize.width + imageEdgeInsets.left
                         )
                     }
@@ -509,12 +510,12 @@ open class JKImageButton: UIButton {
             } else {
                 if isImageViewShowing {
                     imageFrame = imageFrame.setX(
-                        bounds.width - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
+                        containerWidth - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
                     )
                 }
                 if isTitleLabelShowing {
                     titleFrame = titleFrame.setX(
-                        bounds.width - contentEdgeInsets.right - imageTotalSize.width -
+                        containerWidth - contentEdgeInsets.right - imageTotalSize.width -
                         spacing - titleEdgeInsets.right - titleFrame.width
                     )
                 }
@@ -528,7 +529,7 @@ open class JKImageButton: UIButton {
                         contentEdgeInsets.left + imageTotalSize.width + spacing + titleEdgeInsets.left
                     )
                     titleFrame = titleFrame.setWidth(
-                        bounds.width - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.minX
+                        containerWidth - contentEdgeInsets.right - titleEdgeInsets.right - titleFrame.minX
                     )
                 } else if isImageViewShowing {
                     imageFrame = imageFrame.setX(contentEdgeInsets.left + imageEdgeInsets.left)
@@ -540,7 +541,7 @@ open class JKImageButton: UIButton {
             } else {
                 if isImageViewShowing && isTitleLabelShowing {
                     imageFrame = imageFrame.setX(
-                        bounds.width - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
+                        containerWidth - contentEdgeInsets.right - imageEdgeInsets.right - imageFrame.width
                     )
                     titleFrame = titleFrame.setX(contentEdgeInsets.left + titleEdgeInsets.left)
                     titleFrame = titleFrame.setWidth(
@@ -571,6 +572,7 @@ open class JKImageButton: UIButton {
         spacing: CGFloat,
         isVerticalLayout: Bool
     ) {
+        let containerHeight = contentSize.height + contentEdgeInsets.top + contentEdgeInsets.bottom
         guard isVerticalLayout else {
             // For horizontal layout, just align each element
             switch contentVerticalAlignment {
@@ -599,12 +601,12 @@ open class JKImageButton: UIButton {
             case .bottom:
                 if isImageViewShowing {
                     imageFrame = imageFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
+                        containerHeight - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
                     )
                 }
                 if isTitleLabelShowing {
                     titleFrame = titleFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.height
+                        containerHeight - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.height
                     )
                 }
                 
@@ -676,24 +678,24 @@ open class JKImageButton: UIButton {
             if isImageTop {
                 if isTitleLabelShowing {
                     titleFrame = titleFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.height
+                        containerHeight - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.height
                     )
                 }
                 if isImageViewShowing {
                     imageFrame = imageFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - titleTotalSize.height -
+                        containerHeight - contentEdgeInsets.bottom - titleTotalSize.height -
                         spacing - imageEdgeInsets.bottom - imageFrame.height
                     )
                 }
             } else {
                 if isImageViewShowing {
                     imageFrame = imageFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
+                        containerHeight - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
                     )
                 }
                 if isTitleLabelShowing {
                     titleFrame = titleFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - imageTotalSize.height -
+                        containerHeight - contentEdgeInsets.bottom - imageTotalSize.height -
                         spacing - titleEdgeInsets.bottom - titleFrame.height
                     )
                 }
@@ -707,7 +709,7 @@ open class JKImageButton: UIButton {
                         contentEdgeInsets.top + imageTotalSize.height + spacing + titleEdgeInsets.top
                     )
                     titleFrame = titleFrame.setHeight(
-                        bounds.height - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.minY
+                        containerHeight - contentEdgeInsets.bottom - titleEdgeInsets.bottom - titleFrame.minY
                     )
                 } else if isImageViewShowing {
                     imageFrame = imageFrame.setY(contentEdgeInsets.top + imageEdgeInsets.top)
@@ -719,11 +721,11 @@ open class JKImageButton: UIButton {
             } else {
                 if isImageViewShowing && isTitleLabelShowing {
                     imageFrame = imageFrame.setY(
-                        bounds.height - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
+                        containerHeight - contentEdgeInsets.bottom - imageEdgeInsets.bottom - imageFrame.height
                     )
                     titleFrame = titleFrame.setY(contentEdgeInsets.top + titleEdgeInsets.top)
                     titleFrame = titleFrame.setHeight(
-                        bounds.height - contentEdgeInsets.bottom - imageTotalSize.height -
+                        containerHeight - contentEdgeInsets.bottom - imageTotalSize.height -
                         spacing - titleEdgeInsets.bottom - titleFrame.minY
                     )
                 } else if isImageViewShowing {
@@ -824,7 +826,7 @@ private extension CGFloat {
     
     /// Flattens value to pixel boundaries for main screen
     var flat: CGFloat {
-        return flatSpecificScale(UIScreen.main.scale)
+        return flatSpecificScale(UIApplication.jk.activeScreenScale)
     }
     
     /// Calculates the centered offset for the given child size

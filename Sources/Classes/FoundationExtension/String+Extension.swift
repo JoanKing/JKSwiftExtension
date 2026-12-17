@@ -1404,6 +1404,7 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
     /// - Returns: 返回保留后的小数，如果是非字符，则根据numberDecimal 返回0 或 0.00等等
     func saveNumberDecimal(numberDecimal: Int = 0, mode: NumberFormatter.RoundingMode = .floor) -> String {
         guard let string = baseString else { return "" }
+        let decimalCount = max(0, numberDecimal)
         var n = NSDecimalNumber(string: string)
         if n.doubleValue.isNaN {
             n = NSDecimalNumber.zero
@@ -1411,9 +1412,9 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
         let formatter = NumberFormatter()
         formatter.roundingMode = mode
         // 小数位最多位数
-        formatter.maximumFractionDigits = numberDecimal
+        formatter.maximumFractionDigits = decimalCount
         // 小数位最少位数
-        formatter.minimumFractionDigits = numberDecimal
+        formatter.minimumFractionDigits = decimalCount
         // 整数位最少位数
         formatter.minimumIntegerDigits = 1
         // 整数位最多位数
@@ -1421,14 +1422,10 @@ public extension JKPOP where Base: ExpressibleByStringLiteral {
         // 获取结果
         guard let result = formatter.string(from: n) else {
             // 异常处理
-            if numberDecimal == 0 {
+            if decimalCount == 0 {
                 return "0"
             } else {
-                var zero = ""
-                for _ in 0..<numberDecimal {
-                    zero += zero
-                }
-                return "0." + zero
+                return "0." + String(repeating: "0", count: decimalCount)
             }
         }
         return result

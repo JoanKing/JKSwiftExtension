@@ -96,7 +96,20 @@ public extension JKPOP where Base: UICollectionView {
     ///   - indexPath: indexPath description
     /// - Returns: 返回UICollectionViewCell类型
     func dequeueReusableCell<T: UICollectionViewCell>(cellType: T.Type, cellForRowAt indexPath: IndexPath) -> T {
-        return base.dequeueReusableCell(withReuseIdentifier: cellType.className, for: indexPath) as! T
+        guard let cell = base.dequeueReusableCell(withReuseIdentifier: cellType.className, for: indexPath) as? T else {
+            fatalError("UICollectionViewCell 类型不匹配：期望 \(T.self)，请检查注册的 cell 类型与复用标识")
+        }
+        return cell
+    }
+    
+    // MARK: 2.6.1、安全创建 UICollectionViewCell（类型不匹配时返回 nil）
+    /// 安全创建 UICollectionViewCell（类型不匹配时返回 nil）
+    /// - Parameters:
+    ///   - cellType: UICollectionViewCell 类型
+    ///   - indexPath: indexPath
+    /// - Returns: 类型匹配的 cell，否则 nil
+    func dequeueReusableCellOptional<T: UICollectionViewCell>(cellType: T.Type, cellForRowAt indexPath: IndexPath) -> T? {
+        return base.dequeueReusableCell(withReuseIdentifier: cellType.className, for: indexPath) as? T
     }
     
     // MARK: 2.7、注册自定义: Section 的Header或者Footer
@@ -117,6 +130,21 @@ public extension JKPOP where Base: UICollectionView {
     ///   - indexPath: indexPath description
     /// - Returns: 返回UICollectionReusableView类型
     func dequeueReusableSupplementaryView<T: UICollectionReusableView>(reusableView: T.Type, in collectionView: UICollectionView, ofKind elementKind: String, for indexPath: IndexPath) -> T {
-        return collectionView.dequeueReusableSupplementaryView(ofKind: elementKind, withReuseIdentifier: reusableView.className, for: indexPath) as! T
+        guard let view = collectionView.dequeueReusableSupplementaryView(ofKind: elementKind, withReuseIdentifier: reusableView.className, for: indexPath) as? T else {
+            fatalError("UICollectionReusableView 类型不匹配：期望 \(T.self)，请检查注册的 supplementary view 类型与复用标识")
+        }
+        return view
+    }
+    
+    // MARK: 2.8.1、安全创建 Section Header/Footer（类型不匹配时返回 nil）
+    /// 安全创建 Section Header/Footer（类型不匹配时返回 nil）
+    /// - Parameters:
+    ///   - reusableView: UICollectionReusableView 类型
+    ///   - collectionView: collectionView
+    ///   - elementKind: header/footer
+    ///   - indexPath: indexPath
+    /// - Returns: 类型匹配的 view，否则 nil
+    func dequeueReusableSupplementaryViewOptional<T: UICollectionReusableView>(reusableView: T.Type, in collectionView: UICollectionView, ofKind elementKind: String, for indexPath: IndexPath) -> T? {
+        return collectionView.dequeueReusableSupplementaryView(ofKind: elementKind, withReuseIdentifier: reusableView.className, for: indexPath) as? T
     }
 }

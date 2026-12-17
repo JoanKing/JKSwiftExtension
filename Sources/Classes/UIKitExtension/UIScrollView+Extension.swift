@@ -56,6 +56,13 @@ public extension JKPOP where Base: UIScrollView {
     /// 获取 ScrollView 的 contentScroll 长图像
     /// - Parameter completionHandler: 获取闭包
     func snapShotContentScroll(_ completionHandler: @escaping (_ screenShotImage: UIImage?) -> Void) {
+        // UIKit 截图相关操作必须在主线程执行
+        if !Thread.isMainThread {
+            DispatchQueue.main.async {
+                self.snapShotContentScroll(completionHandler)
+            }
+            return
+        }
         let bounds = self.base.bounds
         // 未布局时 bounds 高度为 0，会导致除零/无限大，截图前先校验
         guard bounds.width > 0, bounds.height > 0,
@@ -75,7 +82,7 @@ public extension JKPOP where Base: UIScrollView {
         let pageCount = max(1, Int(ceil(self.base.contentSize.height / bounds.height)))
         let contentSize = self.base.contentSize
         /// 打开位图上下文大小为截图的大小
-        UIGraphicsBeginImageContextWithOptions(contentSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(contentSize, false, UIApplication.jk.activeScreenScale)
         /// 这个方法是一个绘图，里面可能有递归调用
         self.snapShotContentScrollPage(index: 0, maxIndex: pageCount - 1, callback: { () -> Void in
             let screenShotImage = UIGraphicsGetImageFromCurrentImageContext()
@@ -111,6 +118,12 @@ public extension JKPOP where Base: UIScrollView {
     /// 获取内容截图
     /// - Returns: 截图图片
     func captureLongScreenshot() -> UIImage {
+        // UIKit 图层渲染必须在主线程执行
+        if !Thread.isMainThread {
+            return DispatchQueue.main.sync {
+                self.captureLongScreenshot()
+            }
+        }
         // 1、备份
         let savedContentOffset = self.base.contentOffset
         let savedFrame = self.base.frame

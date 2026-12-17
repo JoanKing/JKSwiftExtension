@@ -66,7 +66,20 @@ public extension JKPOP where Base: UITableView {
     ///   - indexPath: indexPath description
     /// - Returns: 返回UITableViewCell类型
     func dequeueReusableCell<T: UITableViewCell>(cellType: T.Type, cellForRowAt indexPath: IndexPath) -> T {
-        return base.dequeueReusableCell(withIdentifier: cellType.className, for: indexPath) as! T
+        guard let cell = base.dequeueReusableCell(withIdentifier: cellType.className, for: indexPath) as? T else {
+            fatalError("UITableViewCell 类型不匹配：期望 \(T.self)，请检查注册的 cell 类型与复用标识")
+        }
+        return cell
+    }
+    
+    // MARK: 1.7.1、安全创建 UITableViewCell（类型不匹配时返回 nil）
+    /// 安全创建 UITableViewCell（类型不匹配时返回 nil）
+    /// - Parameters:
+    ///   - cellType: UITableViewCell 类型
+    ///   - indexPath: indexPath
+    /// - Returns: 类型匹配的 cell，否则 nil
+    func dequeueReusableCellOptional<T: UITableViewCell>(cellType: T.Type, cellForRowAt indexPath: IndexPath) -> T? {
+        return base.dequeueReusableCell(withIdentifier: cellType.className, for: indexPath) as? T
     }
     
     // MARK: 1.8、注册 Header/Footer 类
@@ -415,8 +428,7 @@ extension UITableView {
             let validIndexPaths = self.filterValidIndexPaths(indexPaths)
             
             if validIndexPaths.isEmpty {
-                debugPrint("⚠️ 所有 IndexPaths 都无效，刷新整个 TableView")
-                self.reloadData()
+                debugPrint("⚠️ 所有 IndexPaths 都无效，跳过刷新")
                 return
             }
             

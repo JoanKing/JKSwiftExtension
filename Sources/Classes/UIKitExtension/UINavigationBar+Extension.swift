@@ -8,7 +8,7 @@
 import UIKit
 
 // MARK: - 一、基本的扩展
-fileprivate var JKStateBarViewKey = UnsafeRawPointer("JKStateBarViewKey".withCString { $0 })
+fileprivate var JKStateBarViewKey: UInt8 = 0
 public extension UINavigationBar {
     
     // MARK: 1.1、通过 Runtime 的属性关联添加自定义 View
@@ -43,4 +43,3 @@ public extension UINavigationBar {
         self.customView = nil
     }
 }
-

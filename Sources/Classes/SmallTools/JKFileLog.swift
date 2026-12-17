@@ -68,16 +68,29 @@ public class JKFileLog: NSObject {
     /// 单粒对象
     public static let shared = JKFileLog()
     private override init() {}
+    /// 单个日志文件的最大字节数，超过后会自动轮转为 `.old` 文件并开始新文件；设置为 0 可关闭轮转
+    public static var maxLogFileSize: UInt64 = 5 * 1024 * 1024
     /// 文件夹路径
 //    private var folderPath: String = FileManager.niu.DocumnetsDirectory() + "/niu.default.fileLoger"
 //    /// 默认文件路径
-//    private var defaultFileName: String = "log.txt"
+    //    private var defaultFileName: String = "log.txt"
     /// 异步串行写入日志
+    private static let queueKey = DispatchSpecificKey<String>()
     private static let queue: DispatchQueue = {
-        return DispatchQueue(label: "com.JKSwiftExtension.log")
+        let queue = DispatchQueue(label: "com.JKSwiftExtension.log")
+        queue.setSpecific(key: queueKey, value: "JKSwiftExtension.JKFileLog")
+        return queue
     }()
     /// 已完成目录/文件创建准备的路径集合，避免每次写入都做磁盘探测（仅在 queue 上访问）
     private static var preparedLogPaths = Set<String>()
+    
+    /// 在日志队列上同步执行；如果当前已经在同一队列中，直接执行以避免死锁
+    private static func syncOnLogQueue<T>(_ work: () -> T) -> T {
+        if DispatchQueue.getSpecific(key: queueKey) != nil {
+            return work()
+        }
+        return queue.sync(execute: work)
+    }
 }
 
 //MARK: - 一、详细日志的操作
@@ -107,6 +120,8 @@ extension JKFileLog {
         // 控制台打印完整信息（含文件位置），方便定位问题
         print("\(dateString)\n\(functionMessage)\n\(content)")
         queue.async {
+            // 0、超过大小上限时先轮转，避免日志文件无限增长
+            rotateLogFileIfNeeded(type: type)
             // 1、确保目录和文件已创建（同一路径只处理一次）
             guard prepareLogFile(type: type) else { return }
             // 2、写入文件时只保留时间和内容，不写文件位置信息
@@ -174,6 +189,8 @@ extension JKFileLog {
         #if DEBUG
         let dateString = time ?? timestamp()
         queue.async {
+            // 0、超过大小上限时先轮转，避免日志文件无限增长
+            rotateLogFileIfNeeded(type: type)
             // 1、确保目录和文件已创建（同一路径只处理一次）
             guard prepareLogFile(type: type) else { return }
             // 2、文件内容的写入
@@ -221,7 +238,7 @@ extension JKFileLog {
     /// - Returns: 日志内容
     public static func getFilePathContent(type: JKFileLogType = .appBase) -> String {
         // 与写入操作使用同一串行队列，避免读取到写入一半的内容
-        return queue.sync {
+        return syncOnLogQueue {
             _getFilePathContent(type: type)
         }
     }
@@ -261,9 +278,14 @@ extension JKFileLog {
         // 1、获取文件路径
         let path = getLogFilePath(type)
         // 2、与写入操作在同一串行队列上执行，避免删除时仍有写入在排队
-        return queue.sync {
+        return syncOnLogQueue {
             // 移除缓存标记，保证下次写入会重新创建文件
             preparedLogPaths.remove(path)
+            // 轮转产生的备份文件也一起移除
+            let backupPath = path + ".old"
+            if FileManager.jk.judgeFileOrFolderExists(filePath: backupPath) {
+                _ = FileManager.jk.removefile(filePath: backupPath)
+            }
             // 判断文件的路径是否存在
             let fileURL = URL(fileURLWithPath: path)
             guard FileManager.jk.judgeFileOrFolderExists(filePath: fileURL.path) else { return true }
@@ -307,6 +329,26 @@ extension JKFileLog {
 
 //MARK: - 四、内部工具方法
 extension JKFileLog {
+    
+    /// 日志文件超过上限时轮转为 `.old` 文件
+    /// - Parameter type: 日志类型
+    static func rotateLogFileIfNeeded(type: JKFileLogType) {
+        guard maxLogFileSize > 0 else { return }
+        let path = getLogFilePath(type)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let fileSize = (attributes[.size] as? NSNumber)?.uint64Value,
+              fileSize >= maxLogFileSize else {
+            return
+        }
+        let backupPath = path + ".old"
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: backupPath) {
+            try? fileManager.removeItem(atPath: backupPath)
+        }
+        try? fileManager.moveItem(atPath: path, toPath: backupPath)
+        // 文件已移走，下次写入需要重新创建并重新标记
+        preparedLogPaths.remove(path)
+    }
 
     /// 确保日志文件及其所在目录存在
     /// 同一路径只处理一次，避免每次写入都做磁盘探测

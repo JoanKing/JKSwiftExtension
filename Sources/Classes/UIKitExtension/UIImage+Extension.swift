@@ -32,7 +32,7 @@ public extension JKPOP where Base: UIImage {
         }
         let rect = CGRect(origin: CGPoint(x: 0, y: 0), size: drawSize)
         // 开始图形上下文
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         guard let contentRef: CGContext = UIGraphicsGetCurrentContext() else {
             // 关闭上下文
             UIGraphicsEndImageContext()
@@ -208,7 +208,7 @@ public extension JKPOP where Base: UIImage {
     /// - Returns: 返回水印图片
     func drawTextInImage(drawTextframe: CGRect, drawText: String, withAttributes: [NSAttributedString.Key : Any]? = nil) -> UIImage {
         // 开启图片上下文
-        UIGraphicsBeginImageContext(self.base.size)
+        UIGraphicsBeginImageContextWithOptions(self.base.size, false, self.base.scale)
         // 图形重绘
         self.base.draw(in: CGRect(x: 0, y: 0, width: self.base.size.width, height: self.base.size.height))
         // 水印文字属性
@@ -235,7 +235,7 @@ public extension JKPOP where Base: UIImage {
     ///   - image: 水印图片
     /// - Returns: 带有水印的图片
     func addImageWatermark(rect: CGRect, image: UIImage) -> UIImage? {
-        UIGraphicsBeginImageContext(base.size)
+        UIGraphicsBeginImageContextWithOptions(base.size, false, base.scale)
         base.draw(in: CGRect.init(x: 0, y: 0, width: base.size.width, height: base.size.height))
         image.draw(in: rect)
         let newImage = UIGraphicsGetImageFromCurrentImageContext()
@@ -264,7 +264,7 @@ public extension JKPOP where Base: UIImage {
         let textsize = text.jk.rectSize(font: UIFont.systemFont(ofSize: fontSize), size: CGSize(width: jk_kScreenW, height: CGFloat(MAXFLOAT)))
         
         // 开启上下文
-        UIGraphicsBeginImageContext(sise)
+        UIGraphicsBeginImageContextWithOptions(sise, false, UIApplication.jk.activeScreenScale)
         // 拿到上下文
         guard let ctx = UIGraphicsGetCurrentContext() else { return nil }
         // 取较小的边
@@ -324,32 +324,49 @@ public extension JKPOP where Base: UIImage {
     /// - Parameter point: 图片上某个点
     /// - Returns: 返回某个点的 UIColor
     func pixelColor(_ point: CGPoint) -> UIColor? {
-        guard let cgImage = base.cgImage,
-              base.size.width > 0, base.size.height > 0,
-              let provider = cgImage.dataProvider,
-              let data = provider.data,
-              let bytes = CFDataGetBytePtr(data) else {
+        let size = base.size
+        guard size.width > 0, size.height > 0,
+              point.x >= 0, point.y >= 0,
+              point.x < size.width, point.y < size.height else {
             return nil
         }
-        let bytesPerPixel = cgImage.bitsPerPixel / 8
-        guard bytesPerPixel >= 3 else { return nil }
-        // point 是 UI 坐标(point)，需要按 scale 换算成图片像素坐标
-        let pixelX = Int(point.x * CGFloat(cgImage.width) / base.size.width)
-        let pixelY = Int(point.y * CGFloat(cgImage.height) / base.size.height)
-        guard pixelX >= 0, pixelY >= 0,
-              pixelX < cgImage.width, pixelY < cgImage.height else {
+        // 先修正方向，按 UI 坐标系中的点取色
+        let orientedImage = self.fixOrientation()
+        guard let cgImage = orientedImage.cgImage else { return nil }
+        let pixelX = min(cgImage.width - 1, max(0, Int(point.x * CGFloat(cgImage.width) / size.width)))
+        let pixelY = min(cgImage.height - 1, max(0, Int(point.y * CGFloat(cgImage.height) / size.height)))
+        // 用 1x1 的 RGBA 上下文把目标像素绘制出来，统一处理 BGRA/ARGB、预乘 alpha 和不同颜色空间
+        guard let context = CGContext(
+            data: nil,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
             return nil
         }
-        let offset = pixelY * cgImage.bytesPerRow + pixelX * bytesPerPixel
-        let dataLength = CFDataGetLength(data)
-        guard offset >= 0, offset + 2 < dataLength else { return nil }
-        
-        let r = CGFloat(bytes[offset]) / 255.0
-        let g = CGFloat(bytes[offset + 1]) / 255.0
-        let b = CGFloat(bytes[offset + 2]) / 255.0
-        let a = (bytesPerPixel >= 4 && offset + 3 < dataLength) ? CGFloat(bytes[offset + 3]) / 255.0 : 1.0
-        
-        return UIColor(red: r, green: g, blue: b, alpha: a)
+        context.interpolationQuality = .none
+        // CGContext 原点在左下角；将目标像素平移到 1x1 上下文内
+        let drawRect = CGRect(
+            x: -CGFloat(pixelX),
+            y: CGFloat(pixelY + 1 - cgImage.height),
+            width: CGFloat(cgImage.width),
+            height: CGFloat(cgImage.height)
+        )
+        context.draw(cgImage, in: drawRect)
+        guard let data = context.data else { return nil }
+        let bytes = data.bindMemory(to: UInt8.self, capacity: 4)
+        let alpha = CGFloat(bytes[3]) / 255.0
+        guard alpha > 0 else { return .clear }
+        // 上下文是预乘 alpha，转回 UIColor 需要反预乘
+        return UIColor(
+            red: min(1, CGFloat(bytes[0]) / 255.0 / alpha),
+            green: min(1, CGFloat(bytes[1]) / 255.0 / alpha),
+            blue: min(1, CGFloat(bytes[2]) / 255.0 / alpha),
+            alpha: alpha
+        )
     }
     
     // MARK: 1.14、保存图片到相册
@@ -419,7 +436,7 @@ public extension JKPOP where Base: UIImage {
         guard let rawImageRef = self.base.cgImage, let maskedImageRef = rawImageRef.copy(maskingColorComponents: colorMasking) else {
             return nil
         }
-        UIGraphicsBeginImageContext(self.base.size)
+        UIGraphicsBeginImageContextWithOptions(self.base.size, false, self.base.scale)
         defer { UIGraphicsEndImageContext() }
         guard let context: CGContext = UIGraphicsGetCurrentContext() else {
             return nil
@@ -434,7 +451,7 @@ public extension JKPOP where Base: UIImage {
 fileprivate extension UIImage {
     
     private struct JKRuntimeKey {
-        static var saveBlockKey = UnsafeRawPointer("saveBlock".withCString { $0 })
+        static var saveBlockKey: UInt8 = 0
     }
     private var saveBlock: ((Bool)->())? {
         set {
@@ -515,7 +532,7 @@ public extension JKPOP where Base: UIImage {
         if drawSize.width <= 0 || drawSize.height <= 0 {
             drawSize = CGSize(width: 1, height: 1)
         }
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         let context = UIGraphicsGetCurrentContext()
         if radius > 0 {
             let path = UIBezierPath(roundedRect: rect, byRoundingCorners: corners, cornerRadii: CGSize(width: radius, height: radius))
@@ -573,7 +590,7 @@ public extension JKPOP where Base: UIImage {
         if colors.count == 1 {
             return image(color: colors[0], size: size, corners: .allCorners, radius: radius)
         }
-        UIGraphicsBeginImageContextWithOptions(size, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(size, false, UIApplication.jk.activeScreenScale)
         defer { UIGraphicsEndImageContext() }
         let context = UIGraphicsGetCurrentContext()
         let path = UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: size.width, height: size.height), cornerRadius: radius)
@@ -628,7 +645,7 @@ public extension JKPOP where Base: UIImage {
          opaque：透明度，不透明设为true
          scale： 缩放因子，设0时系统自动设置缩放比例图片清晰；设1.0时模糊
          */
-        UIGraphicsBeginImageContextWithOptions(reSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(reSize, false, UIApplication.jk.activeScreenScale)
         defer { UIGraphicsEndImageContext() }
         self.base.draw(in: CGRect(x: 0, y: 0, width: reSize.width, height: reSize.height))
         return UIGraphicsGetImageFromCurrentImageContext()
@@ -654,7 +671,7 @@ public extension JKPOP where Base: UIImage {
         h = h * radio
         let xPos = (size.width - w) / 2
         let yPos = (size.height - h) / 2
-        UIGraphicsBeginImageContext(size)
+        UIGraphicsBeginImageContextWithOptions(size, false, UIApplication.jk.activeScreenScale)
         defer { UIGraphicsEndImageContext() }
         base.draw(in: CGRect(x: xPos, y: yPos, width: w, height: h))
         return UIGraphicsGetImageFromCurrentImageContext()
@@ -1053,24 +1070,18 @@ public extension JKPOP where Base: UIImage {
         if let newLogoRoundCorner = logoRoundCorner, let roundCornerLogo = logoImage.jk.isRoundCorner(radius: newLogoRoundCorner, byRoundingCorners: .allCorners, imageSize: logoSize) {
             newLogo = roundCornerLogo
         }
-        // 防止size：(0, 0)崩溃
-        var drawSize = outputImage.size
-        if drawSize.width <= 0 || drawSize.height <= 0 {
-            drawSize = CGSize(width: 1, height: 1)
-        }
+        guard size.width > 0, size.height > 0 else { return outputImage }
         // 给二维码加 logo 图
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
-        outputImage.draw(in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        UIGraphicsBeginImageContextWithOptions(size, false, UIApplication.jk.activeScreenScale)
+        defer { UIGraphicsEndImageContext() }
+        outputImage.draw(in: CGRect(origin: .zero, size: size))
         // 把水印图片画到生成的二维码图片上，注意尺寸不要太大（根据上面生成二维码设置的纠错程度设置），否则有可能造成扫不出来
         let waterImgW = logoSize.width
         let waterImgH = logoSize.height
         let waterImgX = (size.width - waterImgW) * 0.5
         let waterImgY = (size.height - waterImgH) * 0.5
         newLogo.draw(in: CGRect(x: waterImgX, y: waterImgY, width: waterImgW, height: waterImgH))
-        let newPicture = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        
-        return newPicture
+        return UIGraphicsGetImageFromCurrentImageContext()
     }
     
     // MARK: 5.2、获取图片中二维码数组
@@ -1384,7 +1395,7 @@ public extension JKPOP where Base: UIImage {
         let rotateViewBox = UIView(frame: CGRect(origin: CGPoint.zero, size: self.base.size))
         let transform: CGAffineTransform = CGAffineTransform(rotationAngle: radians)
         rotateViewBox.transform = transform
-        UIGraphicsBeginImageContext(rotateViewBox.frame.size)
+        UIGraphicsBeginImageContextWithOptions(rotateViewBox.frame.size, false, self.base.scale)
         guard let context = UIGraphicsGetCurrentContext() else {
             UIGraphicsEndImageContext()
             return nil
@@ -1455,7 +1466,7 @@ public extension JKPOP where Base: UIImage {
     func imageTile(size: CGSize) -> UIImage? {
         let tempView = UIView(frame: CGRect(origin: CGPoint.zero, size: size))
         tempView.backgroundColor = UIColor(patternImage: self.base)
-        UIGraphicsBeginImageContext(size)
+        UIGraphicsBeginImageContextWithOptions(size, false, UIApplication.jk.activeScreenScale)
         guard let context = UIGraphicsGetCurrentContext() else {
             UIGraphicsEndImageContext()
             return nil
@@ -1513,7 +1524,7 @@ public extension JKPOP where Base: UIImage {
             return nil
         }
         
-        UIGraphicsBeginImageContext(bounds.size)
+        UIGraphicsBeginImageContextWithOptions(bounds.size, false, self.base.scale)
         guard let context = UIGraphicsGetCurrentContext() else {
             UIGraphicsEndImageContext()
             return nil

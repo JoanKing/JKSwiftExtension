@@ -11,10 +11,10 @@ import UIKit
  
  1、跟随系统
  1.1、需要设置：
- UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = .unspecified
+ UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = .unspecified
  2、不跟随系统
- 2.1、浅色，UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = .light
- 2.2、深色，UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = .dark
+ 2.1、浅色，UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = .light
+ 2.2、深色，UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = .dark
  */
 public class JKDarkModeUtil {
     /// 智能换肤的时间区间的key
@@ -81,7 +81,7 @@ public extension JKDarkModeUtil {
             if (JKDarkModeUtil.isFollowSystem) {
                 JKDarkModeUtil.setDarkModeFollowSystem(isFollowSystem: true)
             } else {
-                UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = JKDarkModeUtil.isLight ? .light : .dark
+                UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = JKDarkModeUtil.isLight ? .light : .dark
             }
         }
     }
@@ -96,9 +96,9 @@ public extension JKDarkModeUtil {
             UserDefaults.jk.userDefaultsSetValue(value: false, key: JKSmartPeelingKey)
             // 1.2、设置模式的保存
             if isFollowSystem {
-                UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = .unspecified
+                UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = .unspecified
             } else {
-                UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = UITraitCollection.current.userInterfaceStyle
+                UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = UITraitCollection.current.userInterfaceStyle
             }
         }
     }
@@ -107,7 +107,7 @@ public extension JKDarkModeUtil {
     static func setDarkModeCustom(isLight: Bool) {
         if #available(iOS 13.0, *) {
             // 1.1、只要设置了模式：就是黑或者白
-            UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = isLight ? .light : .dark
+            UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = isLight ? .light : .dark
             // 1.2、设置跟随系统和智能换肤：否
             UserDefaults.jk.userDefaultsSetValue(value: false, key: JKDarkToSystemKey)
             UserDefaults.jk.userDefaultsSetValue(value: false, key: JKSmartPeelingKey)
@@ -130,7 +130,7 @@ public extension JKDarkModeUtil {
             // 1.1、设置智能换肤
             UserDefaults.jk.userDefaultsSetValue(value: isSmartPeeling, key: JKSmartPeelingKey)
             // 1.2、智能换肤根据时间段来设置：黑或者白
-            UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = isLight ? .light : .dark
+            UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = isLight ? .light : .dark
             // 1.3、设置跟随系统：否
             UserDefaults.jk.userDefaultsSetValue(value: false, key: JKDarkToSystemKey)
             UserDefaults.jk.userDefaultsSetValue(value: isLight, key: JKLightDarkKey)
@@ -155,7 +155,7 @@ public extension JKDarkModeUtil {
         
         if #available(iOS 13.0, *) {
             // 1.1、只要设置了模式：就是黑或者白
-            UIApplication.shared.windows.filter({$0.isKeyWindow}).first?.overrideUserInterfaceStyle = light ? .light : .dark
+            UIApplication.jk.activeWindow?.overrideUserInterfaceStyle = light ? .light : .dark
             // 1.2、黑白模式的设置
             UserDefaults.jk.userDefaultsSetValue(value: light, key: JKLightDarkKey)
         } else {

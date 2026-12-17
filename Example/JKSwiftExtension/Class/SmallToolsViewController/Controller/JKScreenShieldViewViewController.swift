@@ -13,9 +13,18 @@ class JKScreenShieldViewViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         self.view.backgroundColor = .white
+        
+        self.view.addSubview(testView2)
+        testView2.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(100)
+            make.centerX.equalToSuperview()
+            make.size.equalTo(CGSize(width: 200, height: 200))
+        }
+        
         self.view.addSubview(screenShieldView)
         screenShieldView.snp.makeConstraints { make in
-            make.center.equalToSuperview()
+            make.top.equalTo(testView2.snp.bottom).offset(20)
+            make.centerX.equalToSuperview()
             make.size.equalTo(CGSize(width: 200, height: 200))
         }
         
@@ -30,6 +39,13 @@ class JKScreenShieldViewViewController: UIViewController {
     lazy var testView1: UIView = {
         let testView = UIView()
         testView.backgroundColor = .yellow
+        return testView
+    }()
+    
+    /// 防截屏录屏子视图
+    lazy var testView2: UIView = {
+        let testView = UIView()
+        testView.backgroundColor = .blue
         return testView
     }()
     

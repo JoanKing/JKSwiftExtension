@@ -20,6 +20,117 @@ public enum JKDashLineDirection: Int {
 private let jkGradientLayerName = "JKSwiftExtension.GradientLayer"
 /// 由本扩展添加的水印层名字，用于重复调用时清理旧水印
 private let jkWaterMarkLayerName = "JKSwiftExtension.WaterMarkLayer"
+/// 由本扩展添加的圆角边框层名字
+private let jkCornerBorderLayerName = "JKSwiftExtension.CornerBorderLayer"
+/// 由本扩展添加的圆角阴影层关联 key
+private var jkCornerShadowLayerKey: UInt8 = 0
+/// 渐变层尺寸监听 token 关联 key
+private var jkGradientBoundsObservationKey: UInt8 = 0
+/// 圆角阴影层清理对象：随视图释放时自动移除阴影层
+private final class JKShadowLayerCleanup {
+    let layer: CALayer
+    private let corners: UIRectCorner
+    private let radius: CGFloat
+    private var observation: NSKeyValueObservation?
+    
+    init(view: UIView, layer: CALayer, corners: UIRectCorner, radius: CGFloat) {
+        self.layer = layer
+        self.corners = corners
+        self.radius = radius
+        observation = view.observe(\.frame, options: [.new]) { [weak self] view, _ in
+            self?.update(view: view)
+        }
+    }
+    
+    func update(view: UIView) {
+        guard let superview = view.superview else {
+            layer.removeFromSuperlayer()
+            return
+        }
+        if layer.superlayer !== superview.layer {
+            layer.removeFromSuperlayer()
+            superview.layer.insertSublayer(layer, below: view.layer)
+        }
+        layer.frame = view.frame
+        layer.shadowPath = UIBezierPath(
+            roundedRect: view.bounds,
+            byRoundingCorners: corners,
+            cornerRadii: CGSize(width: radius, height: radius)
+        ).cgPath
+    }
+    deinit {
+        layer.removeFromSuperlayer()
+    }
+}
+/// 圆角遮罩层/边框层在 bounds 变化时自动更新
+private final class JKCornerMaskUpdater {
+    private let corners: UIRectCorner
+    private let radius: CGFloat
+    private let maskLayer: CAShapeLayer
+    private let borderLayer: CAShapeLayer?
+    private var observation: NSKeyValueObservation?
+    
+    init(view: UIView, corners: UIRectCorner, radius: CGFloat, maskLayer: CAShapeLayer, borderLayer: CAShapeLayer?) {
+        self.corners = corners
+        self.radius = radius
+        self.maskLayer = maskLayer
+        self.borderLayer = borderLayer
+        observation = view.observe(\.bounds, options: [.new]) { [weak self] view, _ in
+            self?.update(bounds: view.bounds)
+        }
+    }
+    
+    private func update(bounds: CGRect) {
+        let path = UIBezierPath(
+            roundedRect: bounds,
+            byRoundingCorners: corners,
+            cornerRadii: CGSize(width: radius, height: radius)
+        ).cgPath
+        maskLayer.frame = bounds
+        maskLayer.path = path
+        borderLayer?.frame = bounds
+        borderLayer?.path = path
+    }
+}
+/// 圆角遮罩更新器关联 key
+private var jkCornerMaskUpdaterKey: UInt8 = 0
+/// 视图边框层在 bounds 变化时自动更新
+private final class JKBorderLayoutUpdater {
+    private var items: [String: (layer: CALayer, frameProvider: (CGRect) -> CGRect)] = [:]
+    private var observation: NSKeyValueObservation?
+    
+    init(view: UIView) {
+        observation = view.observe(\.bounds, options: [.new]) { [weak self] view, _ in
+            self?.update(bounds: view.bounds)
+        }
+    }
+    
+    func set(layer: CALayer, name: String, frameProvider: @escaping (CGRect) -> CGRect) {
+        items[name] = (layer, frameProvider)
+    }
+    
+    private func update(bounds: CGRect) {
+        for item in items.values {
+            item.layer.frame = item.frameProvider(bounds)
+        }
+    }
+}
+/// 边框布局更新器关联 key
+private var jkBorderLayoutUpdaterKey: UInt8 = 0
+/// 视图自身阴影路径在当前 bounds 变化时自动更新
+private final class JKShadowPathUpdater {
+    private var update: ((CGRect) -> Void)?
+    private var observation: NSKeyValueObservation?
+    
+    init(view: UIView, update: @escaping (CGRect) -> Void) {
+        self.update = update
+        observation = view.observe(\.bounds, options: [.new]) { [weak self] view, _ in
+            self?.update?(view.bounds)
+        }
+    }
+}
+/// 阴影路径更新器关联 key
+private var jkShadowPathUpdaterKey: UInt8 = 0
 
 extension UIView: JKPOPCompatible {}
 // MARK: - 一、机型的判断
@@ -148,11 +259,11 @@ public var jk_isIPhoneNotch: Bool {
 // MARK: - 二、屏幕尺寸常用的常量
 // MARK: 2.1、屏幕的宽
 /// 屏幕的宽
-public var jk_kScreenW: CGFloat { return UIScreen.main.bounds.width }
+public var jk_kScreenW: CGFloat { return UIApplication.jk.activeScreenBounds.width }
 
 // MARK: 2.2、屏幕的高
 /// 屏幕的高
-public var jk_kScreenH: CGFloat { return UIScreen.main.bounds.height }
+public var jk_kScreenH: CGFloat { return UIApplication.jk.activeScreenBounds.height }
 
 // MARK: 2.3、获取statusBar状态栏的高度
 /// 获取statusBar状态栏的高度
@@ -194,7 +305,7 @@ public var jk_kTabbarFrameH: CGFloat { return 49 + jk_kSafeDistanceBottom }
 
 // MARK: 2.8、屏幕比例
 /// 2.8、屏幕比例
-public let jk_kPixel = 1.0 / UIScreen.main.scale
+public var jk_kPixel: CGFloat { return 1.0 / UIApplication.jk.activeScreenScale }
 
 // MARK: 2.9、身份证宽高比
 /// 2.9、身份证宽高比
@@ -510,6 +621,15 @@ public extension JKPOP where Base: UIView {
         maskLayer.frame = self.base.bounds
         maskLayer.path = maskPath.cgPath
         self.base.layer.mask = maskLayer
+        // 使用圆角后不应残留之前添加的边框层
+        self.base.layer.sublayers?.filter { $0.name == jkCornerBorderLayerName }.forEach { $0.removeFromSuperlayer() }
+        // bounds 变化时自动更新遮罩路径，适配 Auto Layout
+        objc_setAssociatedObject(
+            self.base,
+            &jkCornerMaskUpdaterKey,
+            JKCornerMaskUpdater(view: self.base, corners: conrners, radius: radius, maskLayer: maskLayer, borderLayer: nil),
+            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+        )
     }
     
     // MARK: 5.2、添加圆角和边框
@@ -527,13 +647,23 @@ public extension JKPOP where Base: UIView {
         self.base.layer.mask = maskLayer
         
         // Add border
+        // 重复调用时先移除旧边框，避免图层不断累加
+        self.base.layer.sublayers?.filter { $0.name == jkCornerBorderLayerName }.forEach { $0.removeFromSuperlayer() }
         let borderLayer = CAShapeLayer()
+        borderLayer.name = jkCornerBorderLayerName
         borderLayer.path = maskLayer.path
         borderLayer.fillColor = UIColor.clear.cgColor
         borderLayer.strokeColor = borderColor.cgColor
         borderLayer.lineWidth = borderWidth
         borderLayer.frame =  self.base.bounds
         self.base.layer.addSublayer(borderLayer)
+        // bounds 变化时同步更新遮罩和边框路径，适配 Auto Layout
+        objc_setAssociatedObject(
+            self.base,
+            &jkCornerMaskUpdaterKey,
+            JKCornerMaskUpdater(view: self.base, corners: conrners, radius: radius, maskLayer: maskLayer, borderLayer: borderLayer),
+            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+        )
     }
     
     // MARK: 5.3、给继承于view的类添加阴影
@@ -545,8 +675,7 @@ public extension JKPOP where Base: UIView {
     ///   - shadowRadius: 阴影半径，默认 3
     ///
     /// - Note: 会同时设置 `shadowPath` 以避免离屏渲染、提升性能；
-    ///         若在自动布局下调用，请先设置好 frame 或先调用 layoutIfNeeded，否则 bounds 为 0 时不会设置 shadowPath，
-    ///         且 view 尺寸变化后 shadowPath 不会自动更新，需要重新调用本方法。
+    ///         若在自动布局下调用，bounds 变化后会结合当前 `layer.cornerRadius` 自动更新 shadowPath。
     func addShadow(shadowColor: UIColor, shadowOffset: CGSize, shadowOpacity: Float, shadowRadius: CGFloat = 3) {
         // 设置阴影颜色
         base.layer.shadowColor = shadowColor.cgColor
@@ -560,6 +689,13 @@ public extension JKPOP where Base: UIView {
         if base.bounds.width > 0, base.bounds.height > 0 {
             base.layer.shadowPath = UIBezierPath(roundedRect: base.bounds, cornerRadius: base.layer.cornerRadius).cgPath
         }
+        // bounds 变化时自动重算 shadowPath，适配 Auto Layout
+        let view = self.base
+        let updater = JKShadowPathUpdater(view: view) { [weak view] bounds in
+            guard let view = view else { return }
+            view.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: view.layer.cornerRadius).cgPath
+        }
+        objc_setAssociatedObject(view, &jkShadowPathUpdaterKey, updater, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
     
     // MARK: 5.4、添加阴影和圆角并存
@@ -574,15 +710,24 @@ public extension JKPOP where Base: UIView {
     /// - Parameter shadowRadius: 阴影半径，默认 3
     ///
     /// - Note1: 如果在异步布局(如：SnapKit布局)中使用，要在布局后先调用 layoutIfNeeded，再使用该方法
-    /// - Note2: 如果在添加阴影的视图被移除，底部插入的父视图的layer是不会被移除的⚠️
+    /// - Note2: 重复调用会先移除旧阴影层；视图释放时会自动清理，视图从父视图移除但仍被持有时，请主动调用 `removeCornerAndShadow()`
     func addCornerAndShadow(superview: UIView, conrners: UIRectCorner , radius: CGFloat = 3, shadowColor: UIColor, shadowOffset: CGSize, shadowOpacity: Float, shadowRadius: CGFloat = 3) {
-        
         let maskPath = UIBezierPath(roundedRect: self.base.bounds, byRoundingCorners: conrners, cornerRadii: CGSize(width: radius, height: radius))
         let maskLayer = CAShapeLayer()
         maskLayer.frame = self.base.bounds
         maskLayer.path = maskPath.cgPath
         self.base.layer.mask = maskLayer
+        objc_setAssociatedObject(
+            self.base,
+            &jkCornerMaskUpdaterKey,
+            JKCornerMaskUpdater(view: self.base, corners: conrners, radius: radius, maskLayer: maskLayer, borderLayer: nil),
+            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+        )
         
+        // 重复调用时先移除上一次添加的阴影层，避免跨父视图残留
+        if let oldCleanup = objc_getAssociatedObject(self.base, &jkCornerShadowLayerKey) as? JKShadowLayerCleanup {
+            oldCleanup.layer.removeFromSuperlayer()
+        }
         let subLayer = CALayer()
         let fixframe = self.base.frame
         subLayer.frame = fixframe
@@ -599,6 +744,21 @@ public extension JKPOP where Base: UIView {
         subLayer.shadowRadius = shadowRadius
         subLayer.shadowPath = maskPath.cgPath
         superview.layer.insertSublayer(subLayer, below: self.base.layer)
+        objc_setAssociatedObject(
+            self.base,
+            &jkCornerShadowLayerKey,
+            JKShadowLayerCleanup(view: self.base, layer: subLayer, corners: conrners, radius: radius),
+            .OBJC_ASSOCIATION_RETAIN_NONATOMIC
+        )
+    }
+    
+    /// 移除 `addCornerAndShadow` 添加的阴影层和圆角遮罩
+    func removeCornerAndShadow() {
+        if let oldCleanup = objc_getAssociatedObject(self.base, &jkCornerShadowLayerKey) as? JKShadowLayerCleanup {
+            oldCleanup.layer.removeFromSuperlayer()
+            objc_setAssociatedObject(self.base, &jkCornerShadowLayerKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+        self.base.layer.mask = nil
     }
     
     // MARK: 5.5、通过贝塞尔曲线View添加阴影和圆角
@@ -611,7 +771,7 @@ public extension JKPOP where Base: UIView {
     /// - Parameter shadowOpacity: 阴影的透明度
     /// - Parameter shadowRadius: 阴影半径，默认 3
     ///
-    /// - Note: 提示：如果在异步布局(如：SnapKit布局)中使用，要在布局后先调用 layoutIfNeeded，再使用该方法或者在override func layoutSublayers(of layer: CALayer) {} 里面调用，也要使用 layoutIfNeeded
+    /// - Note: 如果在异步布局(如：SnapKit布局)中使用，建议先设置好布局，bounds 变化后会自动重算 shadowPath
     func addViewCornerAndShadow(conrners: UIRectCorner , radius: CGFloat = 3, shadowColor: UIColor, shadowOffset: CGSize, shadowOpacity: Float, shadowRadius: CGFloat = 3) {
         // 切圆角
         base.layer.shadowColor = shadowColor.cgColor
@@ -623,6 +783,18 @@ public extension JKPOP where Base: UIView {
         // 路径阴影
         let path = UIBezierPath.init(roundedRect: base.bounds, byRoundingCorners: conrners, cornerRadii: CGSize.init(width: radius, height: radius))
         base.layer.shadowPath = path.cgPath
+        // bounds 变化时自动重算 shadowPath，适配 Auto Layout
+        let view = self.base
+        let updater = JKShadowPathUpdater(view: view) { [weak view] bounds in
+            guard let view = view else { return }
+            let path = UIBezierPath(
+                roundedRect: bounds,
+                byRoundingCorners: conrners,
+                cornerRadii: CGSize(width: radius, height: radius)
+            )
+            view.layer.shadowPath = path.cgPath
+        }
+        objc_setAssociatedObject(view, &jkShadowPathUpdaterKey, updater, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
     
     // MARK: 5.6、添加边框
@@ -641,7 +813,9 @@ public extension JKPOP where Base: UIView {
     ///   - borderWidth: 边框宽度
     ///   - borderColor: 边框颜色
     func addBorderTop(borderWidth: CGFloat, borderColor: UIColor) {
-        base.addBorderUtility(x: 0, y: 0, width: base.frame.width, height: borderWidth, color: borderColor)
+        base.addBorderUtility(name: "JKSwiftExtension.Border.top", color: borderColor) { bounds in
+            CGRect(x: 0, y: 0, width: bounds.width, height: borderWidth)
+        }
     }
     
     // MARK: 5.8、添加顶部的 内边框
@@ -651,7 +825,9 @@ public extension JKPOP where Base: UIView {
     ///   - borderColor: 边框颜色
     ///   - padding: 边框距离边上的距离
     func addBorderTopWithPadding(borderWidth: CGFloat, borderColor: UIColor, padding: CGFloat) {
-        base.addBorderUtility(x: padding, y: 0, width: base.frame.width - padding * 2, height: borderWidth, color: borderColor)
+        base.addBorderUtility(name: "JKSwiftExtension.Border.topPadding", color: borderColor) { bounds in
+            CGRect(x: padding, y: 0, width: bounds.width - padding * 2, height: borderWidth)
+        }
     }
     
     // MARK: 5.9、添加底部的 边框
@@ -660,7 +836,9 @@ public extension JKPOP where Base: UIView {
     ///   - borderWidth: 边框宽度
     ///   - borderColor: 边框颜色
     func addBorderBottom(borderWidth: CGFloat, borderColor: UIColor) {
-        base.addBorderUtility(x: 0, y: base.frame.height - borderWidth, width: base.frame.width, height: borderWidth, color: borderColor)
+        base.addBorderUtility(name: "JKSwiftExtension.Border.bottom", color: borderColor) { bounds in
+            CGRect(x: 0, y: bounds.height - borderWidth, width: bounds.width, height: borderWidth)
+        }
     }
     
     // MARK: 5.10、添加左边的 边框
@@ -669,7 +847,9 @@ public extension JKPOP where Base: UIView {
     ///   - borderWidth: 边框宽度
     ///   - borderColor: 边框颜色
     func addBorderLeft(borderWidth: CGFloat, borderColor: UIColor) {
-        base.addBorderUtility(x: 0, y: 0, width: borderWidth, height: base.frame.height, color: borderColor)
+        base.addBorderUtility(name: "JKSwiftExtension.Border.left", color: borderColor) { bounds in
+            CGRect(x: 0, y: 0, width: borderWidth, height: bounds.height)
+        }
     }
     
     // MARK: 5.11、添加右边的 边框
@@ -678,7 +858,9 @@ public extension JKPOP where Base: UIView {
     ///   - borderWidth: 边框宽度
     ///   - borderColor: 边框颜色
     func addBorderRight(borderWidth: CGFloat, borderColor: UIColor) {
-        base.addBorderUtility(x: base.frame.width - borderWidth, y: 0, width: borderWidth, height: base.frame.height, color: borderColor)
+        base.addBorderUtility(name: "JKSwiftExtension.Border.right", color: borderColor) { bounds in
+            CGRect(x: bounds.width - borderWidth, y: 0, width: borderWidth, height: bounds.height)
+        }
     }
     
     // MARK: 5.12、画圆环
@@ -966,7 +1148,7 @@ public extension JKPOP where Base: UIView {
                 let textLayer: CATextLayer = CATextLayer()
                 // textLayer.backgroundColor = UIColor.randomColor().cgColor
                 //按当前屏幕分辨显示，否则会模糊
-                textLayer.contentsScale = UIScreen.main.scale
+                textLayer.contentsScale = UIApplication.jk.activeScreenScale
                 textLayer.name = jkWaterMarkLayerName
                 textLayer.font = font
                 textLayer.fontSize = font.pointSize
@@ -996,7 +1178,7 @@ public extension JKPOP where Base: UIView {
         if drawSize.width <= 0 || drawSize.height <= 0 {
             drawSize = CGSize(width: 1, height: 1)
         }
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         defer { UIGraphicsEndImageContext() }
         guard let ctx = UIGraphicsGetCurrentContext() else { return nil }
         self.base.layer.render(in: ctx)
@@ -1084,11 +1266,22 @@ public extension JKPOP where Base: UIView {
 // MARK: - private method
 extension UIView {
     /// 边框的私有内容
-    fileprivate func addBorderUtility(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, color: UIColor) {
+    fileprivate func addBorderUtility(name: String, color: UIColor, frameProvider: @escaping (CGRect) -> CGRect) {
+        // 同一位置的边框重复添加时先移除旧图层，避免 layer 无限累加
+        layer.sublayers?.filter { $0.name == name }.forEach { $0.removeFromSuperlayer() }
         let border = CALayer()
+        border.name = name
         border.backgroundColor = color.cgColor
-        border.frame = CGRect(x: x, y: y, width: width, height: height)
+        border.frame = frameProvider(bounds)
         layer.addSublayer(border)
+        let updater: JKBorderLayoutUpdater
+        if let existing = objc_getAssociatedObject(self, &jkBorderLayoutUpdaterKey) as? JKBorderLayoutUpdater {
+            updater = existing
+        } else {
+            updater = JKBorderLayoutUpdater(view: self)
+            objc_setAssociatedObject(self, &jkBorderLayoutUpdaterKey, updater, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+        updater.set(layer: border, name: name, frameProvider: frameProvider)
     }
 }
 
@@ -1400,7 +1593,7 @@ public extension JKPOP where Base : UIView {
         let gradientLayer = CAGradientLayer().jk.gradientLayer(direction, gradientColors, gradientLocations, transform)
         gradientLayer.name = jkGradientLayerName
         // 设置其CAGradientLayer对象的frame，并插入view的layer
-        gradientLayer.frame = CGRect(x: 0, y: 0, width: self.base.jk.width, height: self.base.jk.height)
+        gradientLayer.frame = self.base.bounds
         // 如果有旧的渐变进行移除后添加
         if let sublayers = self.base.layer.sublayers {
             removeOldGradientLayer(sublayers: sublayers)
@@ -1415,6 +1608,7 @@ public extension JKPOP where Base : UIView {
         } else {
             self.base.layer.insertSublayer(gradientLayer, at: 0)
         }
+        observeGradientBoundsIfNeeded()
     }
     
     // MARK: 10.2、colors 变化渐变动画
@@ -1431,7 +1625,7 @@ public extension JKPOP where Base : UIView {
         let gradientLayer = CAGradientLayer().jk.gradientLayer(direction, startGradientColors, gradientLocations)
         gradientLayer.name = jkGradientLayerName
         // 设置其CAGradientLayer对象的frame，并插入view的layer
-        gradientLayer.frame = CGRect(x: 0, y: 0, width: self.base.jk.width, height: self.base.jk.height)
+        gradientLayer.frame = self.base.bounds
         if let sublayers = self.base.layer.sublayers {
             // 替换旧的CAGradientLayer
             removeOldGradientLayer(sublayers: sublayers)
@@ -1440,6 +1634,7 @@ public extension JKPOP where Base : UIView {
         self.base.layer.insertSublayer(gradientLayer, at: 0)
         // 启动动画
         startgradientColorAnimation(gradientLayer, startGradientColors, endGradientColors, isRemovedOnCompletion, duration)
+        observeGradientBoundsIfNeeded()
     }
     
     // MARK: 移除之前的渐变色
@@ -1475,5 +1670,18 @@ public extension JKPOP where Base : UIView {
             gradientLayer.colors = endGradientColors
         }
         gradientLayer.add(colorChangeAnimation, forKey: "colorChange")
+    }
+    
+    /// Auto Layout / bounds 变化时同步渐变层尺寸
+    private func observeGradientBoundsIfNeeded() {
+        guard objc_getAssociatedObject(self.base, &jkGradientBoundsObservationKey) == nil else { return }
+        let token = self.base.observe(\.bounds, options: [.new]) { view, _ in
+            view.layer.sublayers?.forEach { layer in
+                if layer.name == jkGradientLayerName {
+                    layer.frame = view.bounds
+                }
+            }
+        }
+        objc_setAssociatedObject(self.base, &jkGradientBoundsObservationKey, token, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
 }

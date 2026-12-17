@@ -41,7 +41,7 @@ public struct QRCodeImageFactory {
         if drawSize.width <= 0 || drawSize.height <= 0 {
             drawSize = CGSize(width: 1, height: 1)
         }
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         image.draw(in: CGRect(origin: .zero, size: image.size))
         newLogo.draw(in: logoFrame)
         let resultImg = UIGraphicsGetImageFromCurrentImageContext()
@@ -162,7 +162,7 @@ public struct QRCodeImageFactory {
             drawSize = CGSize(width: 1, height: 1)
         }
         // 给二维码加 logo 图
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         outputImage.draw(in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
         /*
          把水印图片画到生成的二维码图片上，注意尺寸不要太大（根据上面生成二维码设置的纠错程度设置），否则有可能造成扫不出来

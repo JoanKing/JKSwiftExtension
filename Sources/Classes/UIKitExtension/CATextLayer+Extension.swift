@@ -109,7 +109,7 @@ public extension CATextLayer {
         if #available(iOS 9.0, *) {
             self.font = CTFontCreateWithName("PingFangSC-Regular" as CFString, fontSize, nil)
         }
-        self.contentsScale = UIScreen.main.scale
+        self.contentsScale = UIApplication.jk.activeScreenScale
         return self
     }
     
@@ -120,7 +120,7 @@ public extension CATextLayer {
     @discardableResult
     func font(_ font: UIFont) -> Self {
         self.font = CTFontCreateWithName(font.fontName as CFString, font.pointSize, nil)
-        self.contentsScale = UIScreen.main.scale
+        self.contentsScale = UIApplication.jk.activeScreenScale
         return self
     }
     
@@ -136,7 +136,7 @@ public extension CATextLayer {
         } else {
             self.font = CTFontCreateWithName("Helvetica-bold" as CFString, boldfontSize, nil)
         }
-        self.contentsScale = UIScreen.main.scale
+        self.contentsScale = UIApplication.jk.activeScreenScale
         return self
     }
 }

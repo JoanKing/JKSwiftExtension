@@ -16,7 +16,7 @@ class BundleExtensionViewController: BaseViewController {
         self.view.backgroundColor = UIColor.green
         
         headDataArray = ["一、Bundle 的基本扩展", "二、App的基本信息"]
-        dataArray = [["从 Bundle 里面获取资源文件（支持当前的 Moudle下的Bundle和其他Moudle下的 Bundle）", "从其他的 Bundle 通过 bundlename 获取 bundle", "读取项目本地图片"], ["App命名空间", "项目/app 的名字", "获取app的版本号", "获取app的 Build ID", "获取app的 Bundle Identifier", "Info.plist", "App 名称"]]
+        dataArray = [["从 Bundle 里面获取资源文件（支持当前的 Moudle下的Bundle和其他Moudle下的 Bundle）", "从其他的 Bundle 通过 bundlename 获取 bundle", "读取项目本地图片", "获取当前库的资源 Bundle"], ["App命名空间", "项目/app 的名字", "获取app的版本号", "获取app的 Build ID", "获取app的 Bundle Identifier", "Info.plist", "App 名称"]]
     }
 }
 
@@ -65,6 +65,30 @@ extension BundleExtensionViewController {
 
 // MARK: - 一、Bundle 的基本扩展
 extension BundleExtensionViewController {
+    
+    // MARK: 1.04、获取当前库的资源 Bundle
+    @objc func test104() {
+        let resourceBundle = Bundle.jk.resourceBundle
+        let resourcePath = resourceBundle.path(forResource: "ironman", ofType: "png")
+        JKPrint("资源 Bundle：\(resourceBundle.bundlePath)")
+        JKPrint("ironman.png 路径：\(resourcePath ?? "未找到")")
+        
+        guard let image = UIImage(named: "ironman", in: resourceBundle, compatibleWith: nil) else {
+            JKPrint("资源包中未找到 ironman.png")
+            return
+        }
+        var imageView = UIImageView(frame: CGRect(x: 0, y: 300, width: 150, height: 150))
+        imageView.jk.centerX = self.view.jk.centerX
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .red
+        imageView.image = image
+        self.view.addSubview(imageView)
+        
+        JKAsyncs.asyncDelay(2, {
+        }) {
+            imageView.removeFromSuperview()
+        }
+    }
     
     // MARK: 1.03、读取项目本地图片
     @objc func test103() {

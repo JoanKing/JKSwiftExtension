@@ -259,6 +259,7 @@ private class JKTextFieldAutoLimiter: NSObject, UITextFieldDelegate {
                 if current.jk.typeLengh(lengthType) + string.jk.typeLengh(lengthType) > max {
                     exceedLimitHandler?(textField, max)
                     _ = userDelegate?.textField?(textField, shouldChangeCharactersIn: range, replacementString: string)
+                    (textField as? JKPasteAwareTextField)?.isPasting = false
                     return false
                 }
             }
@@ -270,12 +271,18 @@ private class JKTextFieldAutoLimiter: NSObject, UITextFieldDelegate {
                 if base.jk.typeLengh(lengthType) >= max {
                     exceedLimitHandler?(textField, max)
                     _ = userDelegate?.textField?(textField, shouldChangeCharactersIn: range, replacementString: string)
+                    (textField as? JKPasteAwareTextField)?.isPasting = false
                     return false
                 }
             }
         }
         // 转发给用户原有 delegate
-        return userDelegate?.textField?(textField, shouldChangeCharactersIn: range, replacementString: string) ?? true
+        let result = userDelegate?.textField?(textField, shouldChangeCharactersIn: range, replacementString: string) ?? true
+        // 被 delegate 拒绝时不会触发 editingChanged，需要在这里复位粘贴标记
+        if !result {
+            (textField as? JKPasteAwareTextField)?.isPasting = false
+        }
+        return result
     }
     
     /// 反映 userDelegate 是否响应某 selector，避免 UIKit 用 responds(to:) 预检查时因本类未实现而跳过转发

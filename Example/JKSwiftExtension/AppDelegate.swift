@@ -25,9 +25,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // 跟随系统暗黑模式开启监听
         JKDarkModeUtil.defaultDark()
         
-        UIViewController.initializeMethod()
-        UIFont.initializeMethod()
-        
         return true
     }
     
@@ -57,4 +54,3 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 }
-

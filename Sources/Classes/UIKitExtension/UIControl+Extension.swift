@@ -98,8 +98,7 @@ public extension UIControl {
 
 //MARK:- 二、基本的扩展
 private struct AssociateKeys {
-    // 使用 ptr 进行操作
-    static var closure = UnsafeRawPointer("UIControlclosure".withCString { $0 })
+    static var closure: UInt8 = 0
 }
 
 public extension JKPOP where Base: UIControl {

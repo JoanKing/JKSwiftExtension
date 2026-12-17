@@ -1,5 +1,5 @@
 PODS:
-  - JKSwiftExtension (2.10.0)
+  - JKSwiftExtension (2.10.1)
   - SnapKit (5.7.1)
 
 DEPENDENCIES:
@@ -15,7 +15,7 @@ EXTERNAL SOURCES:
     :path: "../"
 
 SPEC CHECKSUMS:
-  JKSwiftExtension: 118492c6b1795bc8c0d0a0a4f42a47191327de53
+  JKSwiftExtension: 61ac31f3a5f335428e63aea0fd8dd6fbe6771cc6
   SnapKit: d612e99e678a2d3b95bf60b0705ed0a35c03484a
 
 PODFILE CHECKSUM: cc584c186fef3380df7edbb3c8fd21a180fb5eae

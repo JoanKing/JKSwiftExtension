@@ -50,6 +50,15 @@ end
 <img src="https://github.com/JoanKing/JKSwiftExtension/assets/19670000/5611a91f-e083-4c77-8ef8-bdc4a91a13c9" alt="微信交流群" width="220">
 
 ## 版本说明
+  - 2.10.1、版本(2026.12.17)
+    - Hook 安全：移除 NSObject 全局/KVC swizzling、UIViewController/UINavigationController 生命周期 Hook 以及 UIView 阴影层的 didMoveToSuperview swizzle，避免自动替换系统方法；仅保留显式的 JKRuntime 工具
+    - 防截屏：JKScreenShieldView 新增 isScreenCaptureProtected 状态、自定义安全容器注入和 CALayer disableUpdateMask 私有标记兜底，优化安全画布查找并增加 Debug 失败提示
+    - 屏幕/窗口：新增 activeScreen、activeScreenScale、activeScreenBounds 及线程安全缓存；将图片渲染、图层清晰度、UIDevice 屏幕信息和 JKDarkModeUtil 迁移到当前活跃屏幕/窗口，keyWindow 与顶部控制器统一走 activeWindow
+    - UIKit：渐变层、圆角、边框、阴影适配 Auto Layout 自动更新；清理重复图层，阴影清理改为显式 removeCornerAndShadow；UIGestureRecognizer 新增弱引用 owner 回调和 removeAction；UICollectionView/UITableView 增加可选安全复用方法；safeReloadRows 不再整表刷新；截图相关操作增加主线程保护
+    - 图片/颜色：UIImage.pixelColor 支持图片方向和不同像素格式取色；旧 1x 绘图上下文改为按屏幕 scale 渲染；修复二维码加 logo 的上下文尺寸；UIColor.hexInt 红色通道增加掩码
+    - Foundation/SmallTools：修复 saveNumberDecimal 补零、FileManager 递归目录大小与 1024 边界换算、JKRegexHelper 整串匹配、文本限制器粘贴状态残留、JKContentSize 字体参数失效、JKScreenShieldView 安全画布检测等问题；JKFileLog 新增 5MB 日志轮转与队列重入保护；Bundle 新增 resourceBundle；JKEmitterable 支持指定图片 Bundle 和停止单个发射器
+    - 其他：UIButton imgRight 改用纯 inset 交换，避免镜像按钮背景；countDown 立即显示初始文案；修复 UIDevice.appLanguage 空数组越界、App Store 评价链接为 mt=8；UIImageView GIF 加载增加请求 token 防止 cell 复用串图；JKImageButton 布局改用传入容器尺寸；JKPrint 指针工具去除强制解包
+    - 资源与测试：修复 ironman.png 实际为 JPEG 导致资源打包失败的问题；BundleExtensionViewController 增加 Bundle.jk.resourceBundle 测试；补充 ScreenShield 与 saveNumberDecimal 测试
   - 2.10.0、版本(2026.12.16)
     - 日期：DateFormatter 改为线程本地并按 format/locale/timeZone 缓存，移除共享可变 formatter；修复 weekday/monthAsString 英文输出、dateStyle 参数失效、isThisWeek 判断错误、解析时区不一致等问题
     - 加密：scaCrypt 暴露运算模式、填充模式、字符集、输出格式和 Base64 换行参数；修复短密钥补 0/截断、IV 长度处理、Base64 换行兼容

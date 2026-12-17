@@ -10,7 +10,7 @@ import WebKit
 
 extension WKWebView {
     fileprivate struct WKWebViewAssociateKeys {
-        static var confiDefault = UnsafeRawPointer("WKWebViewConfiDefault".withCString { $0 })
+        static var confiDefault: UInt8 = 0
     }
 }
 
@@ -105,4 +105,3 @@ public extension JKPOP where Base: WKWebView {
         }
     }
 }
-

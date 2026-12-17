@@ -508,7 +508,7 @@ public extension JKPOP where Base: UILabel {
             var currentY = y
             for char in columnChars {
                 let charLayer = CATextLayer()
-                charLayer.contentsScale = UIScreen.main.scale  // 设置清晰度
+                charLayer.contentsScale = UIApplication.jk.activeScreenScale  // 设置清晰度
                 charLayer.alignmentMode = .center              // 设置文字居中对齐
                 charLayer.string = String(char)                // 设置显示的字符
                 charLayer.font = self.base.font                          // 设置字体

@@ -8,17 +8,84 @@
 import UIKit
 import CoreLocation
 
+/// 缓存最近一次在主线程获取到的活跃屏幕信息，供非主线程渲染场景使用
+private final class JKActiveScreenCache {
+    static let shared = JKActiveScreenCache()
+    private let lock = NSLock()
+    private var screen: UIScreen?
+    private var scale: CGFloat = 0
+    private var bounds: CGRect = .zero
+    
+    func update(screen: UIScreen) {
+        lock.lock()
+        self.screen = screen
+        self.scale = screen.scale
+        self.bounds = screen.bounds
+        lock.unlock()
+    }
+    
+    var cachedScreen: UIScreen? {
+        lock.lock()
+        defer { lock.unlock() }
+        return screen
+    }
+    
+    var cachedScale: CGFloat {
+        lock.lock()
+        defer { lock.unlock() }
+        return scale
+    }
+    
+    var cachedBounds: CGRect {
+        lock.lock()
+        defer { lock.unlock() }
+        return bounds
+    }
+}
+
 extension UIApplication: JKPOPCompatible {}
 // MARK: - 一、基本的扩展
 public extension JKPOP where Base: UIApplication {
     //MARK: 1.1、获取当前的keyWindow
     /// 获取当前的keyWindow
     static var keyWindow: UIWindow? {
-        if #available(iOS 13, *) {
-            return UIApplication.shared.windows.filter { $0.isKeyWindow }.first
-        } else {
-            return UIApplication.shared.keyWindow
+        return activeWindow
+    }
+    
+    //MARK: 1.1.2、当前活跃窗口所在屏幕
+    /// 当前活跃窗口所在的屏幕；非主线程或无窗口时回退到主屏幕
+    static var activeScreen: UIScreen {
+        if Thread.isMainThread, let screen = activeWindow?.screen {
+            JKActiveScreenCache.shared.update(screen: screen)
+            return screen
         }
+        if let screen = JKActiveScreenCache.shared.cachedScreen {
+            return screen
+        }
+        return UIScreen.main
+    }
+    
+    /// 当前活跃屏幕的缩放比例
+    static var activeScreenScale: CGFloat {
+        if Thread.isMainThread {
+            let scale = activeScreen.scale
+            if scale > 0 { return scale }
+        }
+        let cachedScale = JKActiveScreenCache.shared.cachedScale
+        if cachedScale > 0 { return cachedScale }
+        let displayScale = UITraitCollection.current.displayScale
+        return displayScale > 0 ? displayScale : 1
+    }
+    
+    /// 当前活跃屏幕的 bounds（多屏/分屏场景下比 UIScreen.main 更准确）
+    static var activeScreenBounds: CGRect {
+        if Thread.isMainThread {
+            let bounds = activeScreen.bounds
+            if bounds.width > 0, bounds.height > 0 { return bounds }
+        }
+        let cachedBounds = JKActiveScreenCache.shared.cachedBounds
+        if cachedBounds.width > 0, cachedBounds.height > 0 { return cachedBounds }
+        return UIScreen.main.bounds
     }
     
     //MARK: 1.1.1、获取当前活跃场景下可用的 window
@@ -49,7 +116,7 @@ public extension JKPOP where Base: UIApplication {
     /// 获取屏幕的方向
     static var screenOrientation: UIInterfaceOrientation {
         if #available(iOS 13, *) {
-            return UIApplication.shared.windows.first(where: { $0.isKeyWindow })?.windowScene?.interfaceOrientation ?? .landscapeLeft
+            return UIApplication.jk.activeWindow?.windowScene?.interfaceOrientation ?? .unknown
         } else {
             return UIApplication.shared.statusBarOrientation
         }
@@ -59,7 +126,7 @@ public extension JKPOP where Base: UIApplication {
     /// 获取根控制器
     /// - Parameter base: 哪个控制器为基准
     /// - Returns: 返回 UIViewController
-    static func topViewController(_ base: UIViewController? = UIApplication.jk.keyWindow?.rootViewController) -> UIViewController? {
+    static func topViewController(_ base: UIViewController? = UIApplication.jk.activeWindow?.rootViewController) -> UIViewController? {
         if let nav = base as? UINavigationController {
             return topViewController(nav.visibleViewController)
         }

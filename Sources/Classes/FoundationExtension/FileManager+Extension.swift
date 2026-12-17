@@ -502,18 +502,24 @@ public extension JKPOP where Base: FileManager {
     /// - Parameter path: (文件夹/文件) 的路径
     /// - Returns: (文件夹/文件) 的大小
     static func fileOrDirectorySize(path: String) -> String {
-        if path.count == 0, !fileManager.fileExists(atPath: path) {
-            return "0MB"
+        var isDirectory: ObjCBool = false
+        guard !path.isEmpty, fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            return "0.00 bytes"
         }
         // (文件夹/文件) 的实际大小
         var fileSize: UInt64 = 0
-        do {
-            let files = try fileManager.contentsOfDirectory(atPath: path)
-            for file in files {
-                let path = path + "/\(file)"
-                fileSize = fileSize + fileOrDirectorySingleSize(filePath: path)
+        if isDirectory.boolValue {
+            // 递归统计目录内所有普通文件，不能只统计第一层
+            if let enumerator = fileManager.enumerator(atPath: path) {
+                for case let subPath as String in enumerator {
+                    let fullPath = (path as NSString).appendingPathComponent(subPath)
+                    var subIsDirectory: ObjCBool = false
+                    guard fileManager.fileExists(atPath: fullPath, isDirectory: &subIsDirectory),
+                          !subIsDirectory.boolValue else { continue }
+                    fileSize = fileSize + fileOrDirectorySingleSize(filePath: fullPath)
+                }
             }
-        } catch {
+        } else {
             fileSize = fileSize + fileOrDirectorySingleSize(filePath: path)
         }
         // 转换后的大小 ["bytes", "KB", "MB", "GB", "TB", "PB",  "EB",  "ZB", "YB"]
@@ -589,7 +595,7 @@ public extension JKPOP where Base: FileManager {
         var convertedValue: Double = Double(size)
         var multiplyFactor = 0
         let tokens = ["bytes", "KB", "MB", "GB", "TB", "PB",  "EB",  "ZB", "YB"]
-        while convertedValue > 1024 {
+        while convertedValue >= 1024 {
             convertedValue /= 1024
             multiplyFactor += 1
         }

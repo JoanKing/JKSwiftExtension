@@ -81,7 +81,7 @@ public extension UIColor {
     ///   - alpha: 透明度
     /// - Returns: 返回一个 UIColor
     static func hexIntColor(hexInt: Int, alpha: CGFloat = 1) -> UIColor {
-        let redComponet: Float = Float(hexInt >> 16)
+        let redComponet: Float = Float((hexInt & 0xFF0000) >> 16)
         let greenComponent: Float = Float((hexInt & 0xFF00) >> 8)
         let blueComponent: Float = Float(hexInt & 0xFF)
         return UIColor(red: CGFloat(redComponet / 255.0), green: CGFloat(greenComponent / 255.0), blue: CGFloat(blueComponent / 255.0), alpha: alpha)
@@ -128,7 +128,7 @@ public extension UIColor {
     /// - Parameter hexInt: 十六进制值，如：0x3CB37
     /// - Returns: 返回 RGB
     static func hexIntToColorRGB(hexInt: Int) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
-        let red: CGFloat = CGFloat(hexInt >> 16)
+        let red: CGFloat = CGFloat((hexInt & 0xFF0000) >> 16)
         let green: CGFloat = CGFloat((hexInt & 0xFF00) >> 8)
         let blue: CGFloat = CGFloat(hexInt & 0xFF)
         return (red, green, blue)
@@ -312,5 +312,4 @@ extension UIColor {
         return color(r: 140, g: 140, b: 140, alpha: 1.0)
     }
 }
-
 

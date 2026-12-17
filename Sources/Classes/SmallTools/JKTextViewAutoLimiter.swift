@@ -222,7 +222,7 @@ private class JKTextViewAutoLimiter: NSObject, UITextViewDelegate {
         // 注册系统级 textDidChangeNotification，且 object 严格限定为当前实例
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(onTextViewDidChange(_:)),
+            selector: #selector(handleTextViewDidChange(_:)),
             name: UITextView.textDidChangeNotification,
             object: textView
         )
@@ -230,7 +230,7 @@ private class JKTextViewAutoLimiter: NSObject, UITextViewDelegate {
         // 监听开始编辑，同步回滚基准（覆盖“预填文本后开始编辑”的场景）
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(onTextViewDidBeginEditing(_:)),
+            selector: #selector(handleTextViewDidBeginEditing(_:)),
             name: UITextView.textDidBeginEditingNotification,
             object: textView
         )
@@ -268,6 +268,7 @@ private class JKTextViewAutoLimiter: NSObject, UITextViewDelegate {
                 if current.jk.typeLengh(lengthType) + text.jk.typeLengh(lengthType) > max {
                     exceedLimitHandler?(textView, max)
                     _ = userDelegate?.textView?(textView, shouldChangeTextIn: range, replacementText: text)
+                    (textView as? JKPasteAwareTextView)?.isPasting = false
                     return false
                 }
             }
@@ -279,12 +280,18 @@ private class JKTextViewAutoLimiter: NSObject, UITextViewDelegate {
                 if base.jk.typeLengh(lengthType) >= max {
                     exceedLimitHandler?(textView, max)
                     _ = userDelegate?.textView?(textView, shouldChangeTextIn: range, replacementText: text)
+                    (textView as? JKPasteAwareTextView)?.isPasting = false
                     return false
                 }
             }
         }
         // 转发给用户原有 delegate
-        return userDelegate?.textView?(textView, shouldChangeTextIn: range, replacementText: text) ?? true
+        let result = userDelegate?.textView?(textView, shouldChangeTextIn: range, replacementText: text) ?? true
+        // 被 delegate 拒绝时不会触发 editingChanged，需要在这里复位粘贴标记
+        if !result {
+            (textView as? JKPasteAwareTextView)?.isPasting = false
+        }
+        return result
     }
     
     /// 反映 userDelegate 是否响应某 selector，避免 UIKit 用 responds(to:) 预检查时因本类未实现而跳过转发
@@ -304,14 +311,14 @@ private class JKTextViewAutoLimiter: NSObject, UITextViewDelegate {
     }
     
     /// 开始编辑时同步回滚基准：避免外部直接赋值（未经 setLimitedText）导致 lastValidText 陈旧而错误回滚
-    @objc private func onTextViewDidBeginEditing(_ notification: Notification) {
+    @objc private func handleTextViewDidBeginEditing(_ notification: Notification) {
         guard let tv = notification.object as? UITextView, tv == self.textView else { return }
         lastValidText = tv.text ?? ""
     }
     
     // MARK: - 核心文本变动处理管线
     
-    @objc private func onTextViewDidChange(_ notification: Notification) {
+    @objc private func handleTextViewDidChange(_ notification: Notification) {
         guard let tv = notification.object as? UITextView, tv == self.textView else { return }
         
         // 提前读取并复位粘贴标记：避免 marked 阶段提前 return 时标记残留，导致下一次非粘贴编辑被误判

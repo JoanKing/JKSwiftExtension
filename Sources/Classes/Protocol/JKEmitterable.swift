@@ -86,7 +86,7 @@ public class JKEmitterStyle: NSObject {
     /// 开启三维效果
     public var preservesDepth: Bool = true
     /// 设置发射器位置
-    public var emitterPosition: CGPoint = CGPoint(x: UIScreen.main.bounds.width / 2.0, y: UIScreen.main.bounds.height - 30)
+    public var emitterPosition: CGPoint = CGPoint(x: UIApplication.jk.activeScreenBounds.width / 2.0, y: UIApplication.jk.activeScreenBounds.height - 30)
     /// 发射器的形状，默认 球型
     public var emitterShape: CAEmitterLayerEmitterShape = CAEmitterLayerEmitterShape.sphere
     
@@ -128,8 +128,9 @@ public extension JKEmitterable where Self : UIViewController {
     /// - Parameters:
     ///   - emitterImageNames: 粒子单元图片名
     ///   - style: 发射器和粒子的样式
+    ///   - bundle: 粒子图片所在的 Bundle，默认 main；图片在自定义 Bundle 或 SPM 资源包时可指定
     @discardableResult
-    func startEmitter(emitterImageNames: [String], style: JKEmitterStyle = JKEmitterStyle()) -> CAEmitterLayer {
+    func startEmitter(emitterImageNames: [String], style: JKEmitterStyle = JKEmitterStyle(), bundle: Bundle = .main) -> CAEmitterLayer {
         // 1、发射器的设置
         // 1.1、创建发射器
         let emitter = CAEmitterLayer()
@@ -141,7 +142,7 @@ public extension JKEmitterable where Self : UIViewController {
         // 1.4、发射器的形状
         emitter.emitterShape = style.emitterShape
         // 2、创建例子，并且设置例子相关的属性
-        let cells = createEmitterCell(emitterImageNames: emitterImageNames, style: style)
+        let cells = createEmitterCell(emitterImageNames: emitterImageNames, style: style, bundle: bundle)
         // 3、将粒子设置到发射器中
         emitter.emitterCells = cells
         // 4.将发射器的Layer添加到父Layer中
@@ -180,12 +181,18 @@ public extension JKEmitterable where Self : UIViewController {
          */
     }
     
+    /// 只停止指定的发射器，避免误删其它粒子发射层
+    func stopEmitter(_ emitter: CAEmitterLayer) {
+        emitter.removeFromSuperlayer()
+    }
+    
     /// 创建例子，并且设置例子相关的属性
     /// - Parameters:
     ///   - emitterImageNames: 粒子单元图片名
     ///   - style: 发射器和粒子的样式
+    ///   - bundle: 粒子图片所在的 Bundle
     /// - Returns: 粒子数组
-    private func createEmitterCell(emitterImageNames: [String], style: JKEmitterStyle) -> [CAEmitterCell] {
+    private func createEmitterCell(emitterImageNames: [String], style: JKEmitterStyle, bundle: Bundle) -> [CAEmitterCell] {
         // 粒子单元数组
         var cells: [CAEmitterCell] = []
         for emitterImageName in emitterImageNames {
@@ -221,7 +228,7 @@ public extension JKEmitterable where Self : UIViewController {
             // 2.7、设置粒子每秒弹出的个数
             cell.birthRate = style.cellEmitterBirthRate
             // 2.8、设置粒子展示的图片
-            cell.contents = UIImage(named: emitterImageName)?.cgImage
+            cell.contents = UIImage(named: emitterImageName, in: bundle, compatibleWith: nil)?.cgImage
             // 2.9、设置粒子的颜色
             cell.color = style.cellColor.cgColor
             // 2.10、粒子透明度能改变的范围

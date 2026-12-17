@@ -91,7 +91,7 @@ public class JKDrawSignatureView: UIView {
     public func getSignature() -> UIImage {
         let size = self.bounds.size
         guard size.width > 0, size.height > 0 else { return UIImage() }
-        UIGraphicsBeginImageContextWithOptions(size, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(size, false, UIApplication.jk.activeScreenScale)
         defer { UIGraphicsEndImageContext() }
         guard let context = UIGraphicsGetCurrentContext() else { return UIImage() }
         self.layer.render(in: context)

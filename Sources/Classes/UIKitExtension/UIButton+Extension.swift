@@ -83,7 +83,7 @@ public extension JKPOP where Base: UIButton {
         if drawSize.width <= 0 || drawSize.height <= 0 {
             drawSize = CGSize(width: 1, height: 1)
         }
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         let context = UIGraphicsGetCurrentContext()
         context?.setFillColor(color.cgColor)
         context?.addPath(path.cgPath)
@@ -110,7 +110,7 @@ public extension JKPOP where Base: UIButton {
         if drawSize.width <= 0 || drawSize.height <= 0 {
             drawSize = CGSize(width: 1, height: 1)
         }
-        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIScreen.main.scale)
+        UIGraphicsBeginImageContextWithOptions(drawSize, false, UIApplication.jk.activeScreenScale)
         let context = UIGraphicsGetCurrentContext()
         context?.setFillColor(color.cgColor)
         context?.addPath(path.cgPath)
@@ -400,14 +400,27 @@ public extension JKPOP where Base: UIButton {
         let edgeOffset = spacing / 2
         // RTL 下 UIKit 已经镜像了 image/title 的位置，但 edgeInsets 不会镜像，需要取反补偿
         let direction: CGFloat = isRTL ? -1 : 1
-        base.imageEdgeInsets = UIEdgeInsets(top: 0, left: -edgeOffset * direction,
-                                            bottom: 0,right: edgeOffset * direction)
-        base.titleEdgeInsets = UIEdgeInsets(top: 0, left: edgeOffset * direction,
-                                            bottom: 0, right: -edgeOffset * direction)
-        if !imageFirst {
-            base.transform = CGAffineTransform(scaleX: -1, y: 1)
-            base.imageView?.transform = CGAffineTransform(scaleX: -1, y: 1)
-            base.titleLabel?.transform = CGAffineTransform(scaleX: -1, y: 1)
+        if imageFirst {
+            base.imageEdgeInsets = UIEdgeInsets(top: 0, left: -edgeOffset * direction,
+                                                bottom: 0, right: edgeOffset * direction)
+            base.titleEdgeInsets = UIEdgeInsets(top: 0, left: edgeOffset * direction,
+                                                bottom: 0, right: -edgeOffset * direction)
+        } else {
+            // 纯 inset 交换图片和标题，避免镜像整个按钮导致背景图/渐变层也被翻转
+            let imageWidth = base.imageView?.image?.size.width ?? 0
+            let titleWidth = base.titleLabel?.intrinsicContentSize.width ?? 0
+            base.imageEdgeInsets = UIEdgeInsets(
+                top: 0,
+                left: (titleWidth + edgeOffset) * direction,
+                bottom: 0,
+                right: -(titleWidth + edgeOffset) * direction
+            )
+            base.titleEdgeInsets = UIEdgeInsets(
+                top: 0,
+                left: -(imageWidth + edgeOffset) * direction,
+                bottom: 0,
+                right: (imageWidth + edgeOffset) * direction
+            )
         }
         base.contentEdgeInsets = UIEdgeInsets(top: 0, left: edgeOffset, bottom: 0, right: edgeOffset)
     }
@@ -477,6 +490,12 @@ public extension UIButton {
                     setTitle(completeText, for: .normal)
                 }
             }
+        }
+        // 立即展示初始倒计时文案，避免等待第一次 timer 回调才更新
+        if count <= 0 {
+            setTitle(completeText, for: .normal)
+        } else {
+            setTitle(timeringPrefix + "(\(count)s)", for: .normal)
         }
         self.stopTimer(reEnable: false)
         self.timer = DispatchSource.makeTimerSource(queue:DispatchQueue.global())

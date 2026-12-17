@@ -125,14 +125,13 @@ public struct JKRegexHelper {
     ///   - options: 正则匹配选项
     /// - Returns: 整串完全匹配返回 `true`，否则返回 `false`
     public static func isFullMatch(_ input: String, pattern: String, options: NSRegularExpression.Options = []) -> Bool {
-        guard let regex = compiledRegex(pattern: pattern, options: options) else {
+        // 用 ^(?:pattern)$ 锚定整串，避免 a|ab 这类 alternation 只匹配到较短前缀时被误判
+        let fullPattern = "^(?:\(pattern))$"
+        guard let regex = compiledRegex(pattern: fullPattern, options: options) else {
             return false
         }
         let range = NSRange(location: 0, length: input.utf16.count)
-        guard let match = regex.firstMatch(in: input, options: [], range: range) else {
-            return false
-        }
-        return match.range.location == 0 && match.range.length == input.utf16.count
+        return regex.firstMatch(in: input, options: [], range: range) != nil
     }
 
     // MARK: 1.1.2、白名单过滤（剔除非法字符）

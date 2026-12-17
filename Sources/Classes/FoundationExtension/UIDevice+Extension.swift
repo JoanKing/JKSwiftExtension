@@ -509,7 +509,7 @@ public extension JKPOP where Base: UIDevice {
     //MARK: 2.12、当前App的语言
     /// 当前App的语言
     static var appLanguage: String {
-        return Bundle.main.preferredLocalizations[0]
+        return Bundle.main.preferredLocalizations.first ?? ""
     }
     
     //MARK: 2.13、当前设备(手机)首选语言
@@ -528,7 +528,7 @@ public extension JKPOP where Base: UIDevice {
     /// 获取最高刷新率
     @available(iOS 10.3, *)
     static var maximumFramesPerSecond: Int {
-        UIScreen.main.maximumFramesPerSecond
+        UIApplication.jk.activeScreen.maximumFramesPerSecond
     }
     
     //MARK: 2.16、获取设备是否是省电模式
@@ -540,7 +540,7 @@ public extension JKPOP where Base: UIDevice {
     //MARK: 2.17、获取屏幕亮度比例
     /// 获取屏幕亮度比例
     static var brightnessRatio: CGFloat {
-        UIScreen.main.brightness
+        UIApplication.jk.activeScreen.brightness
     }
 }
 

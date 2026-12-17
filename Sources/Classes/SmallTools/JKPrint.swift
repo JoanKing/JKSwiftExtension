@@ -175,13 +175,12 @@ public struct JKMems<T> {
         if v is Array<Any>
             || Swift.type(of: v) is AnyClass
             || v is AnyClass {
-            return UnsafeRawPointer(bitPattern: unsafeBitCast(v, to: UInt.self))!
-        } else if v is String {
-            var mstr = v as! String
+            return UnsafeRawPointer(bitPattern: unsafeBitCast(v, to: UInt.self)) ?? _EMPTY_PTR
+        } else if v is String, var mstr = v as? String {
             if mstr.mems.type() != .heap {
                 return _EMPTY_PTR
             }
-            return UnsafeRawPointer(bitPattern: unsafeBitCast(v, to: (UInt, UInt).self).1)!
+            return UnsafeRawPointer(bitPattern: unsafeBitCast(v, to: (UInt, UInt).self).1) ?? _EMPTY_PTR
         } else {
             return _EMPTY_PTR
         }

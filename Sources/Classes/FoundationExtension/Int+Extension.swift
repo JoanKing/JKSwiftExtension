@@ -114,7 +114,7 @@ public extension JKPOP where Base == Int {
         var convertedValue: Double = Double(self.base)
         var multiplyFactor = 0
         let tokens = ["bytes", "KB", "MB", "GB", "TB", "PB",  "EB",  "ZB", "YB"]
-        while convertedValue > 1024 {
+        while convertedValue >= 1024 {
             convertedValue /= 1024
             multiplyFactor += 1
         }

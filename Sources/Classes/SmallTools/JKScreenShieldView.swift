@@ -11,6 +11,10 @@ import UIKit
 public class JKScreenShieldView: UIView {
     
     private var safetyZone: UIView?
+    /// 自定义安全容器；系统私有结构变化时可由调用方注入替代实现
+    private var customSafetyZoneView: UIView?
+    /// 是否成功获取系统安全画布；为 false 时说明当前系统版本私有视图结构已变化，防护可能失效
+    public private(set) var isScreenCaptureProtected: Bool = false
     
     override public init(frame: CGRect) {
         super.init(frame: frame)
@@ -19,6 +23,15 @@ public class JKScreenShieldView: UIView {
     }
     
     public init() {
+        super.init(frame: .zero)
+        
+        setup()
+    }
+    
+    /// 使用自定义安全容器初始化
+    /// - Parameter safetyZoneView: 具备截屏/录屏屏蔽能力的安全容器；调用方需自行保证其防护能力
+    public init(safetyZoneView: UIView) {
+        self.customSafetyZoneView = safetyZoneView
         super.init(frame: .zero)
         
         setup()
@@ -99,11 +112,24 @@ public class JKScreenShieldView: UIView {
     }
     
     private func setup() {
+        // 方案一：直接给当前视图/安全区域的 CALayer 设置私有截屏屏蔽标记，不依赖 UITextField 内部结构
+        if enableLayerCaptureProtection(on: layer) {
+            isScreenCaptureProtected = true
+        }
         
-        safetyZone = createSafetyZoneView() ?? UIView()
+        if let customSafetyZoneView = customSafetyZoneView {
+            safetyZone = customSafetyZoneView
+            isScreenCaptureProtected = true
+        } else {
+            safetyZone = createSafetyZoneView() ?? UIView()
+        }
         
         guard let safetyZone = self.safetyZone else {
             return
+        }
+        // 方案二：安全区容器本身也尝试设置层级别的截屏屏蔽标记
+        if enableLayerCaptureProtection(on: safetyZone.layer) {
+            isScreenCaptureProtected = true
         }
         safetyZone.translatesAutoresizingMaskIntoConstraints = false
         addSubview(safetyZone)
@@ -120,14 +146,33 @@ public class JKScreenShieldView: UIView {
         ])
     }
     
+    /// 通过 CALayer 的私有 `disableUpdateMask` 标记隐藏视图内容，失败时返回 false
+    /// - Parameter layer: 需要屏蔽的目标图层
+    private func enableLayerCaptureProtection(on layer: CALayer) -> Bool {
+        let propertyName = "disableUpdateMask"
+        guard layer.responds(to: NSSelectorFromString(propertyName)) else { return false }
+        layer.setValue(NSNumber(value: (1 << 1) | (1 << 4)), forKey: propertyName)
+        return true
+    }
+    
     /// 设置安全区域视图
+    /// - Warning: 依赖 UITextField 内部私有 subviews 结构，系统升级后可能失效；当前实现同时尝试了 CALayer 层级标记，建议监听 `isScreenCaptureProtected`
     private func createSafetyZoneView() -> UIView? {
         
         let textField = UITextField()
         textField.isSecureTextEntry = true
-        let canvasView = textField.subviews.first
-        canvasView?.subviews.forEach { $0.removeFromSuperview() }
-        canvasView?.isUserInteractionEnabled = true
+        // 优先查找画布视图，避免直接依赖 subviews.first 的顺序
+        let canvasView = textField.subviews.first(where: { String(describing: type(of: $0)).lowercased().contains("canvas") })
+            ?? textField.subviews.first
+        guard let canvasView = canvasView else {
+            #if DEBUG
+            debugPrint("⚠️ JKScreenShieldView: 无法获取安全画布，当前系统可能已修改 UITextField 内部结构，防截屏可能失效")
+            #endif
+            return nil
+        }
+        isScreenCaptureProtected = true
+        canvasView.subviews.forEach { $0.removeFromSuperview() }
+        canvasView.isUserInteractionEnabled = true
         
         return canvasView
     }

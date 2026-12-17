@@ -41,8 +41,22 @@ public class JKAlertAction: NSObject {
     fileprivate var style: JKAlertActionStyle?
     /// 点击回调
     @objc var handler: ((JKAlertAction) -> Void)?
+    /// 所属弹框，用于 isEnabled 变化时自动刷新按钮状态；弱引用避免循环
+    fileprivate weak var alertController: JKAlertViewController?
     /// 是否可点击
-    @objc public var isEnabled: Bool = true
+    @objc public var isEnabled: Bool = true {
+        didSet {
+            guard oldValue != isEnabled else { return }
+            guard let controller = alertController else { return }
+            if Thread.isMainThread {
+                controller.updateActionBtnLayout()
+            } else {
+                DispatchQueue.main.async { [weak controller] in
+                    controller?.updateActionBtnLayout()
+                }
+            }
+        }
+    }
     
     /// 初始化事件
     /// - Parameters:
@@ -83,6 +97,7 @@ public class JKAlertViewController: UIViewController {
     /// 添加事件
     /// - Parameter action: 事件
     @objc public func addAction(_ action: JKAlertAction) {
+        action.alertController = self
         actions.append(action)
         updateActionBtnLayout()
     }
@@ -296,7 +311,8 @@ public extension JKAlertViewController {
                         // 标题和详细信息都有
                         actionStackView.topAnchor.constraint(equalTo: messageLab.bottomAnchor, constant: 16).isActive = true
                     } else {
-                        // 标题和详细信息都有
+                        // 只有标题，详细信息为空：给 messageLab 一个顶部约束，避免垂直位置不确定
+                        messageLab.topAnchor.constraint(equalTo: titleLab.bottomAnchor, constant: 0).isActive = true
                         actionStackView.topAnchor.constraint(equalTo: titleLab.bottomAnchor, constant: 16).isActive = true
                     }
                 }
@@ -342,7 +358,7 @@ public extension JKAlertViewController {
                     btn.addSubview(separator)
                     do {
                         separator.topAnchor.constraint(equalTo: btn.topAnchor).isActive = true
-                        separator.centerXAnchor.constraint(equalTo: btn.leadingAnchor).isActive = true
+                        separator.leadingAnchor.constraint(equalTo: btn.leadingAnchor).isActive = true
                         separator.trailingAnchor.constraint(equalTo: btn.trailingAnchor).isActive = true
                         separator.heightAnchor.constraint(equalToConstant: 1.0).isActive = true
                     }
@@ -362,7 +378,7 @@ public extension JKAlertViewController {
                     btn.addSubview(separator)
                     do {
                         separator.topAnchor.constraint(equalTo: btn.topAnchor).isActive = true
-                        separator.centerXAnchor.constraint(equalTo: btn.leadingAnchor).isActive = true
+                        separator.leadingAnchor.constraint(equalTo: btn.leadingAnchor).isActive = true
                         separator.bottomAnchor.constraint(equalTo: btn.bottomAnchor).isActive = true
                         separator.widthAnchor.constraint(equalToConstant: 0.5).isActive = true
                     }
@@ -526,33 +542,8 @@ public class JKVerAlertViewController: JKAlertViewController {
     
     public override func viewDidLoad() {
         super.viewDidLoad()
-    }
-    
-    public override func updateViewConstraints() {
-        super.updateViewConstraints()
-        for btn in actionStackView.arrangedSubviews {
-            actionStackView.removeArrangedSubview(btn)
-            btn.removeFromSuperview()
-        }
-        let btnCount = actions.count
-        actionStackView.distribution = .fill
-        actionStackView.axis = .vertical
-        for idx in 0..<btnCount {
-            let btn = verticalBtnWitAction(action: actions[idx], index: idx)
-            btn.tag = idx + 2000
-            actionStackView.addArrangedSubview(btn)
-            if alertStyle == .system, idx != 0 {
-                let separator = UIView(frame: CGRect.zero)
-                separator.backgroundColor = UIColor.darkModeColor(lightColor: UIColor.hexStringColor(hexString: "#C8C8C8"), darkColor: UIColor(white: 0, alpha: 0.2))
-                separator.translatesAutoresizingMaskIntoConstraints = false
-                btn.addSubview(separator)
-                do {
-                    separator.topAnchor.constraint(equalTo: btn.topAnchor).isActive = true
-                    separator.centerXAnchor.constraint(equalTo: btn.leadingAnchor).isActive = true
-                    separator.trailingAnchor.constraint(equalTo: btn.trailingAnchor).isActive = true
-                    separator.heightAnchor.constraint(equalToConstant: 1.0).isActive = true
-                }
-            }
-        }
+        // 垂直样式统一复用父类的布局方法，避免每次 updateViewConstraints 都重建按钮
+        arrangementDirectionStyle = .vertical
+        updateActionBtnLayout()
     }
 }

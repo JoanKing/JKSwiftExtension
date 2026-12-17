@@ -40,7 +40,10 @@ public struct JKContentSize {
     public static func attributedStringSize(attributedString: NSAttributedString, width: CGFloat, height: CGFloat, font: UIFont) -> CGSize {
         let size = CGSize(width: width, height: height)
         let options: NSStringDrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
-        return attributedString.boundingRect(
+        // 使用传入的 font 覆盖富文本字体，保证方法参数生效
+        let mutableString = NSMutableAttributedString(attributedString: attributedString)
+        mutableString.addAttribute(NSAttributedString.Key.font, value: font, range: NSRange(location: 0, length: mutableString.length))
+        return mutableString.boundingRect(
             with: size,
             options: options,
             context: nil

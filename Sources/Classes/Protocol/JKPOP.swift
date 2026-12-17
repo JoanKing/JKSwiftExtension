@@ -20,11 +20,13 @@ public extension JKPOPCompatible {
     
     static var jk: JKPOP<Self>.Type {
         get{ JKPOP<Self>.self }
+        // 空 setter 是为了支持 `view.jk.centerX = ...` 这类链式属性赋值语法
         set {}
     }
     
     var jk: JKPOP<Self> {
         get { JKPOP(self) }
+        // 空 setter 是为了支持 `view.jk.centerX = ...` 这类链式属性赋值语法
         set {}
     }
 }

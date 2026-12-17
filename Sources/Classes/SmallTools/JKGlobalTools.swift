@@ -150,7 +150,7 @@ public struct JKGlobalTools {
     /// 前往App Store进行评价
     /// - Parameter appid: App的 ID，在app创建的时候生成的
     public static func evaluationInAppStore(appid: String) {
-        let urlString = "https://itunes.apple.com/cn/app/id" + appid + "?mt=12"
+        let urlString = "https://itunes.apple.com/cn/app/id" + appid + "?mt=8"
         guard let url = URL(string: urlString), UIApplication.shared.canOpenURL(url) else {
             // 不能跳转就不要往下执行了
             return

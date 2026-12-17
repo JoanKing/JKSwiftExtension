@@ -60,7 +60,31 @@ public extension JKPOP where Base: Bundle {
         }
         return URL(fileURLWithPath: path)
     }
+    
+    // MARK: 1.4、库资源 Bundle
+    /// 获取当前库的资源 Bundle，兼容 CocoaPods 与 Swift Package Manager
+    static var resourceBundle: Bundle {
+        #if SWIFT_PACKAGE
+        // SPM 会为带 resources 的 target 生成 Bundle.module
+        return Bundle.module
+        #else
+        // CocoaPods 动态 framework 中资源 bundle 位于 framework 内；静态库场景则可能位于主 bundle
+        let frameworkBundle = Bundle(for: JKSwiftExtensionBundleToken.self)
+        if let url = frameworkBundle.url(forResource: "JKSwiftExtension", withExtension: "bundle"),
+           let bundle = Bundle(url: url) {
+            return bundle
+        }
+        if let url = Bundle.main.url(forResource: "JKSwiftExtension", withExtension: "bundle"),
+           let bundle = Bundle(url: url) {
+            return bundle
+        }
+        return frameworkBundle
+        #endif
+    }
 }
+
+/// 用于定位当前库所在 Bundle 的标记类
+private final class JKSwiftExtensionBundleToken: NSObject {}
 
 // MARK: - 二、App的基本信息
 public extension JKPOP where Base: Bundle {

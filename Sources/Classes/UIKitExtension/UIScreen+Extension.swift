@@ -13,13 +13,13 @@ public extension JKPOP where Base: UIScreen {
     // MARK: 1.1、获取宽度
     /// 获取宽度
     static var width: CGFloat {
-        return UIScreen.main.bounds.size.width
+        return UIApplication.jk.activeScreen.bounds.size.width
     }
 
     // MARK: 1.2、获取高度
     /// 获取宽度
     static var height: CGFloat {
-        return UIScreen.main.bounds.size.height
+        return UIApplication.jk.activeScreen.bounds.size.height
     }
 
     // MARK: 1.3、截屏或者录屏通知
@@ -36,13 +36,13 @@ public extension JKPOP where Base: UIScreen {
         //监听录屏通知,iOS 11后才有录屏
         if #available(iOS 11.0, *) {
             //如果正在捕获此屏幕（例如，录制、空中播放、镜像等），则为真
-            if UIScreen.main.isCaptured {
+            if UIApplication.jk.activeScreen.isCaptured {
                 action("录屏")
             }
             //捕获的屏幕状态发生变化时,会发送UIScreenCapturedDidChange通知,监听该通知
             let capturedObserver = NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: mainQueue) { _ in
                 // 通知在开始和结束录屏时都会触发，需要根据当前状态区分
-                action(UIScreen.main.isCaptured ? "录屏" : "结束录屏")
+                action(UIApplication.jk.activeScreen.isCaptured ? "录屏" : "结束录屏")
             }
             observers.append(capturedObserver)
         }
@@ -52,7 +52,7 @@ public extension JKPOP where Base: UIScreen {
     // MARK: 1.4、获取屏幕对角线长度
     /// 1.4、获取屏幕对角线长度
      static var diagonalLength: CGFloat {
-        let size = UIScreen.main.bounds.size
+        let size = UIApplication.jk.activeScreen.bounds.size
         return sqrt(pow(size.width, 2) + pow(size.height, 2))
     }
 }
